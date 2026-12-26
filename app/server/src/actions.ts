@@ -3626,7 +3626,8 @@ export const Actions = {
         hasData: meta != null,
         today: todayInTz(tz),
         timeZone: tz,
-        sync: await syncStatus(ctx),
+        // The waiting list names shops and people; only a known person sees it.
+        sync: ctx.viewer ? await syncStatus(ctx) : { pending: 0, failed: 0, items: [] },
         demo: DEMO_MODE,
       };
     },
@@ -3640,12 +3641,10 @@ export const Actions = {
     async handler(ctx, args): Promise<{ ok: true; txnCount: number }> {
       assertNotDemo();
       const db = ctx.db<typeof schema>();
-      // Q15 bootstrap exception: while no workbook is connected there is
-      // no budget data to protect, so first-time setup is allowed without
-      // a signed-in viewer (this is also how the owner's agent connects a
-      // fresh copy). Once connected, changing the connection needs a
-      // writer like everything else.
-      if (await deployment(ctx)) requireWriter(ctx);
+      // Also for the very first connection: otherwise a stranger could point a
+      // fresh copy at a sheet of their own and read all that is entered later.
+      // The owner's Muse chat arrives as the owner, so it can still set up.
+      requireWriter(ctx);
       const link = /spreadsheets\/d\/([A-Za-z0-9_-]+)/.exec(args.workbook.trim());
       const workbookId = link ? link[1]! : args.workbook.trim();
       const meta = await ctx.executePrivileged(privileged.readSpreadsheetMeta, { spreadsheetId: workbookId });
@@ -3673,9 +3672,9 @@ export const Actions = {
   }),
 
   createWorkbook: defineAction({
-    description: "Creates a brand-new Google Sheet — under the name the person typed (\"__Household__budget\" is only the pre-filled suggestion) — with every tab and header row this app expects, saves it as the deployment config, and loads it, so setup never needs a sheet address or id. Tapping again reconnects to the workbook this setup already created instead of making a second one. With replaceExisting, creates a fresh sheet and points the app at it (Settings → Connections). setupAnswers carries first setup's four quick questions (rent or own, car, kids, pets) and settles which starter categories — and the Pets group — start switched on.",
+    description: "Creates a brand-new Google Sheet — under the name the person typed (\"Household budget\" is only the pre-filled suggestion) — with every tab and header row this app expects, saves it as the deployment config, and loads it, so setup never needs a sheet address or id. Tapping again reconnects to the workbook this setup already created instead of making a second one. With replaceExisting, creates a fresh sheet and points the app at it (Settings → Connections). setupAnswers carries first setup's four quick questions (rent or own, car, kids, pets) and settles which starter categories — and the Pets group — start switched on.",
     request: z.object({
-      name: z.string().max(200).default("__Household__budget"),
+      name: z.string().max(200).default("Household budget"),
       replaceExisting: z.boolean().default(false),
       // C141 point 6: first setup's four quick questions — they only
       // settle which starter categories (and the Pets group) start
@@ -3691,7 +3690,7 @@ export const Actions = {
     privileged: PRIVILEGED,
     async handler(ctx, args): Promise<{ ok: true; workbookId: string; created: boolean; txnCount: number }> {
       requireWriter(ctx);
-      const name = args.name.trim() || "__Household__budget";
+      const name = args.name.trim() || "Household budget";
       const dep = await deployment(ctx);
       if (dep && !args.replaceExisting) {
         return { ok: true, workbookId: dep.ledgerId, created: false, txnCount: 0 };
@@ -3886,6 +3885,11 @@ export const Actions = {
         }
       }
 
+      // A scheduled run has no identity. It learns that there is something to
+      // look at, never what: the words name shops, people and amounts.
+      if (!ctx.viewer && parts.length > 0) {
+        return { text: `Your budget has ${parts.length} ${parts.length === 1 ? "thing" : "things"} to look at.`, count: parts.length };
+      }
       return { text: parts.join(" "), count: parts.length };
     },
   }),

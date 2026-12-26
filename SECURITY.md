@@ -9,8 +9,9 @@ carry two currency codes and a date, never an amount.
 
 **Who can use it.** Every read of budget data and every change needs a signed-in
 person the space is shared with. Someone with view access cannot change
-anything. Calls without an identity can only trigger a refresh, which returns
-counts and times.
+anything. Calls without an identity can only trigger a refresh or ask how many things
+need a look; they get counts and times, never names or amounts. Connecting a sheet
+needs a signed-in person from the very first time.
 
 **Text is only text.** Shop names, notes and statement lines are written to the
 sheet as plain values, never as formulas, and are never treated as instructions.

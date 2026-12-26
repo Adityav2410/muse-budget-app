@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "../ui";
+import { Button, Section } from "../ui";
 import { api } from "../api";
+import { useNav, type Route } from "../nav";
 import {
   CountrySetupStandalone, readSavedCountryChoice, writeSavedCountryChoice,
   type CountrySetupValue,
@@ -32,7 +33,7 @@ export function SetupScreen() {
   // C141 point 6: at most four quick questions before the sheet is
   // made — they only settle which starter categories start on.
   const [answers, setAnswers] = useState<SetupAnswers>(EMPTY_SETUP_ANSWERS);
-  const [sheetName, setSheetName] = useState("__Household__budget");
+  const [sheetName, setSheetName] = useState("Household budget");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"create" | "connect" | null>(null);
 
@@ -95,39 +96,31 @@ export function SetupScreen() {
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pt-10 pb-16">
       <h1 className="t-headline-lg text-on-surface">Start your budget</h1>
-      <p className="mt-3 text-[var(--ink-2)]">
-        This budget lives in one Google Sheet, which holds the purchases, accounts, goals and the plan.
-        There are two ways to begin.
+      <p className="t-body mt-2 text-on-surface-muted">
+        Everything is kept in one private Google Sheet in your own Google Drive.
       </p>
       {choice && (
-        <p className="mt-3 text-[var(--ink-2)]">
-          Country and money: {countryById(choice.countryId)?.name ?? choice.countryId} · {choice.currency}
-          {choice.secondCurrency ? ` · second currency ${choice.secondCurrency}` : ""}.{" "}
-          <button type="button" className="font-semibold text-[var(--acc)] underline" onClick={() => setStep("country")}>
-            Change
-          </button>
+        <p className="t-body mt-2 text-on-surface-muted">
+          {countryById(choice.countryId)?.name ?? choice.countryId} · {choice.currency}
+          {choice.secondCurrency ? ` and ${choice.secondCurrency}` : ""}.{" "}
+          <button type="button" className="t-label text-primary hover:underline" onClick={() => setStep("country")}>Change</button>
         </p>
       )}
 
-      <section className="mt-10">
-        <h2 className="border-b-2 border-[var(--ink)] pb-1 text-xl font-bold">Create a new sheet</h2>
-        <p className="mt-3">
-          The app makes a brand-new sheet for you, with every tab and column in place, and connects to it.
-          It comes with the usual categories and example amounts already filled in, ready to edit.
-          You never have to find, copy or paste a sheet address.
+      <Section title="Make a new sheet">
+        <p className="t-body text-on-surface-muted">
+          The app makes the sheet with a set of usual categories and no amounts. You never need to open it.
         </p>
-        <label className="mt-4 block">
-          <span className="font-semibold">What the sheet is called</span>
+        <label className="flex flex-col gap-1">
+          <span className="t-label text-on-surface">Name of the sheet</span>
           <input {...FIELDS.createWorkbook.name}
             value={sheetName} onChange={(e) => setSheetName(e.target.value)}
-            aria-label="Name for the new sheet"
-            className="mt-1 min-h-12 w-full border-b-2 border-[var(--ink)] bg-transparent text-base outline-none"
+            className="t-body min-h-11 rounded-control border border-outline bg-surface px-3 text-on-surface"
           />
         </label>
-        <p className="mt-2 text-sm text-[var(--ink-2)]">“__Household__budget” is filled in as a suggestion — change it to any name you like.</p>
-        <fieldset className="mt-6">
-          <legend className="font-semibold">Four quick questions</legend>
-          <p className="mt-1 text-sm text-[var(--ink-2)]">So the categories that fit your home start switched on, and the rest start off — every one of them can be changed later in Settings.</p>
+        <fieldset>
+          <legend className="t-label text-on-surface">Four quick questions</legend>
+          <p className="t-body-sm mt-1 text-on-surface-muted">They switch on the categories that fit your home. You can change every one later.</p>
           {([
             { key: "home", label: "Do you rent or own?", options: [["rent", "Rent"], ["own", "Own"]] },
             { key: "car", label: "Is there a car?", options: [[true, "Yes"], [false, "No"]] },
@@ -146,7 +139,7 @@ export function SetupScreen() {
                       type="button"
                       aria-pressed={on}
                       onClick={() => setAnswers((a) => ({ ...a, [q.key]: on ? null : value }))}
-                      className={`min-h-10 rounded-full px-4 ${on ? "bg-[var(--acc)] font-semibold text-white" : "border border-[var(--rule)]"}`}
+                      className={`t-label min-h-10 rounded-control px-4 ${on ? "bg-primary text-white" : "border border-outline bg-surface text-on-surface"}`}
                     >
                       {label}
                     </button>
@@ -156,43 +149,34 @@ export function SetupScreen() {
             </div>
           ))}
         </fieldset>
-        <Button look="main" className="mt-4" disabled={busy !== null} onClick={() => void create()}>
-          {busy === "create" ? "Creating your sheet…" : "Create a new sheet"}
+        <Button look="main" disabled={busy !== null} onClick={() => void create()}>
+          {busy === "create" ? "Making your sheet, about half a minute…" : "Make the sheet"}
         </Button>
-      </section>
+        {error && busy === null && <p role="alert" className="t-body text-error">{error}</p>}
+      </Section>
 
-      <section className="mt-10">
-        <h2 className="border-b-2 border-[var(--ink)] pb-1 text-xl font-bold">Use a sheet I already have</h2>
-        <p className="mt-3">
-          If a budget sheet already exists — whatever it is called — paste its address, or the long code in its web address, and the app will check it and read it.
+      <Section title="Join a budget that exists">
+        <p className="t-body text-on-surface-muted">
+          For a partner, or a second copy of the app. The sheet must be shared with you in Google Drive.
         </p>
-        <form
-          className="mt-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void connect();
-          }}
-        >
-          <label className="block">
-            <span className="font-semibold">Your budget sheet</span>
+        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
+          <label className="flex flex-col gap-1">
+            <span className="t-label text-on-surface">Link to the budget sheet</span>
             <input {...FIELDS.saveDeploymentConfig.workbook}
               value={workbook} onChange={(e) => setWorkbook(e.target.value)} required
-              placeholder="Sheet address or link"
-              className="mt-1 min-h-12 w-full border-b-2 border-[var(--ink)] bg-transparent font-mono text-sm outline-none"
+              className="t-body min-h-11 rounded-control border border-outline bg-surface px-3 text-on-surface"
             />
           </label>
-          <Button look="main" type="submit" className="mt-6" disabled={busy !== null}>
-            {busy === "connect" ? "Reading it…" : "Connect"}
-          </Button>
+          <Button type="submit" disabled={busy !== null}>{busy === "connect" ? "Reading it…" : "Connect"}</Button>
         </form>
-      </section>
-      {error && <p role="alert" className="mt-6 text-[var(--over)]">{error}</p>}
+      </Section>
     </div>
   );
 }
 
 /** Shown when the workbooks are connected but hold no transactions yet. */
 export function FirstRun({ onDone }: { onDone: () => void }) {
+  const nav = useNav();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [sampleOn, setSampleOn] = useState(false);
@@ -224,37 +208,39 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pt-10 pb-16">
-      <h1 className="t-headline-lg text-on-surface">Your sheet is connected</h1>
-      <p className="mt-3 text-[var(--ink-2)]">
-        It already has the starter categories and a starter plan filled in — but no purchases yet. Two ways to begin:
-      </p>
-
-      <section className="mt-10">
-        <h2 className="border-b-2 border-[var(--ink)] pb-1 text-xl font-bold">Look around with made-up numbers</h2>
-        <p className="mt-3">
-          A made-up month — a sample shop, sample recurring charges, a sample goal — so you can see how everything works before your own numbers arrive.
-          It's labeled “Sample data” everywhere, and one tap takes it all out again.
-        </p>
+      <h1 className="t-headline-lg text-on-surface">Your budget is ready</h1>
+      <p className="t-body mt-2 text-on-surface-muted">Three things make it yours. In any order, and none has to be finished today.</p>
+      <Section title="Set it up">
+        <ol className="flex flex-col divide-y divide-outline-variant">
+          {([
+            ["Your accounts", "Add them by hand, bring in a statement, or connect a bank through Muse.", { page: "accounts" }],
+            ["Your paychecks", "How often you are paid and what is taken out. The app works out the months.", { page: "income", setup: true }],
+            ["Your monthly amounts", "What you plan for each category.", { page: "budget" }],
+          ] as [string, string, Route][]).map(([title, text, route], i) => (
+            <li key={title} className="flex items-center gap-3 py-3">
+              <span className="t-label num flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container">{i + 1}</span>
+              <span className="min-w-0 flex-1">
+                <span className="t-body block font-semibold text-on-surface">{title}</span>
+                <span className="t-body-sm block text-on-surface-muted">{text}</span>
+              </span>
+              <Button onClick={() => { onDone(); nav.go(route); }}>Start</Button>
+            </li>
+          ))}
+        </ol>
+        <button type="button" onClick={onDone} className="t-label self-start text-primary hover:underline">Skip and open the app</button>
+      </Section>
+      <Section title="Or look around first">
+        <p className="t-body text-on-surface-muted">A made-up month with a shop, a few charges and a goal. It is marked as sample data, and one tap takes it out again.</p>
         {sampleOn ? (
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button look="main" onClick={onDone}>Look around</Button>
             <Button look="danger" disabled={busy} onClick={() => void removeSample()}>Remove the sample data</Button>
           </div>
         ) : (
-          <Button look="main" className="mt-4" disabled={busy} onClick={() => void addSample()}>
-            {busy ? "Adding…" : "Add sample data"}
-          </Button>
+          <Button className="self-start" disabled={busy} onClick={() => void addSample()}>{busy ? "Adding…" : "Add sample data"}</Button>
         )}
-      </section>
-
-      <section className="mt-10">
-        <h2 className="border-b-2 border-[var(--ink)] pb-1 text-xl font-bold">Start with your own budget</h2>
-        <p className="mt-3">
-          Set the monthly amounts first, then bring in a statement or wait for purchases to arrive. Categories and amounts live under Settings, then Categories.
-        </p>
-        <Button className="mt-4" onClick={onDone}>Start empty</Button>
-      </section>
-      {error && <p role="alert" className="mt-4 text-[var(--over)]">{error}</p>}
+        {error && <p role="alert" className="t-body text-error">{error}</p>}
+      </Section>
     </div>
   );
 }

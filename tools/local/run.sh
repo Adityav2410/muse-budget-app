@@ -18,6 +18,7 @@ sed '/^function describeGwsCall/,$d' "$work/server/src/privileged.ts" | sed 's/d
 # The real build resolves this alias; a plain path works in every Bun version.
 sed -i.bak 's#"@space/privileged"#"../.generated/privileged.contract"#' "$work/server/src/actions.ts" && rm -f "$work/server/src/actions.ts.bak"
 # Fonts are not in the repository; the browser falls back to its own.
+cp "$root/app/space.json" "$work/space.json"
 python3 - "$work" "$root" <<'PY'
 import json, re, sys
 work, root = sys.argv[1:]
@@ -32,10 +33,10 @@ css = f"{work}/client/src/theme.css"
 s = re.sub(r"@font-face \{.*?\n\}\n", "", open(css).read(), flags=re.S)
 open(css, "w").write(s)
 import os
-if os.environ.get("LOCAL_SAVE") == "1":
-    d = f"{work}/server/src/demo.ts"
-    s = open(d).read()
-    open(d, "w").write(s.replace("export const DEMO_MODE = true;", "export const DEMO_MODE: boolean = false;"))
+# A copy whose name ends in -demo shows the made-up household.
+p = json.load(open(f"{work}/space.json"))
+p["slug"] = "local" if os.environ.get("LOCAL_SAVE") == "1" else "local-demo"
+json.dump(p, open(f"{work}/space.json", "w"))
 PY
 cd "$work"
 cat > tsconfig.json <<'JSON'

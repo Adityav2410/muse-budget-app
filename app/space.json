@@ -1,10 +1,10 @@
 {
-  "description": "A household budget app rebuilt to its final design: three tabs (Budget, Home, Transactions), sentence-first screens, goals, bills and a checking forecast, backed by a single Google Sheet.",
+  "description": "A household budget kept in your own private Google Sheet: budget, planner, paychecks, recurring charges, goals and net worth.",
   "entry": "client/dist/index.html",
-  "name": "Budget — Final Design Test",
+  "name": "Budget",
   "platformVersion": 33,
   "runtime": "typescript",
-  "slug": "budget-final-design-test",
+  "slug": "budget-ai",
   "targets": [
     "mobile",
     "desktop",
