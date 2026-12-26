@@ -21,7 +21,7 @@ import {
 import {
   GridHistory, fillRightChanges, formatPlannerPct, importKindOf, importReadableInApp,
   isDuplicatePayslip, parseIncomeImport, parsePlannerCell, parsePlannerPct, pasteBlockChanges,
-  plannerSummary, selectionStats, spreadYearTotal, takeHomeDifference, totalIncomeOf,
+  paycheckSavingRows, plannerSummary, selectionStats, spreadYearTotal, takeHomeDifference, totalIncomeOf,
   usualAmountCents, type PayslipColumn, type PlannerLineInput,
 } from "./planner";
 import { DEFAULT_CATEGORIES, defaultCategoriesFor } from "./groups";
@@ -552,5 +552,22 @@ describe("The rupee household: the same Planner arithmetic in INR", () => {
     for (const key of keys) sum += model.summaryCalc.rows.find((r) => r.key === key)!.pct[2]!;
     expect(Math.abs(sum - 1)).toBeLessThan(0.005);
     expect(formatPlannerPct(14190000 / 2, 14190000)).toBe("50%");
+  });
+});
+
+describe("Pay lines under From paychecks", () => {
+  const total = (rows: { planned: number[] }[], m: number) => rows.reduce((n, r) => n + (r.planned[m] ?? 0), 0);
+  test("add up to From paychecks in every month, extra paycheck months too", () => {
+    for (const sources of [DEMO_INCOME_SOURCES, [INDIA_DEMO_SOURCE], [withSource(alex, { budgetMode: "evened" }), sam]]) {
+      const rows = paycheckSavingRows(sources, 2026);
+      for (const m of MONTHS12) expect(total(rows, m)).toBe(monthIncome(sources, monthKey(2026, m)).savingCents);
+    }
+  });
+  test("two people with a 401(k) make one row that holds both", () => {
+    const both = [alex, withSource(sam, { id: "src_sam2", lines: alex.lines })];
+    const one = paycheckSavingRows([alex], 2026).find((r) => r.name.includes("401"))!;
+    const two = paycheckSavingRows(both, 2026).filter((r) => r.name.includes("401"));
+    expect(two.length).toBe(1);
+    expect(two[0]!.planned[0]).toBe(one.planned[0]! * 2);
   });
 });

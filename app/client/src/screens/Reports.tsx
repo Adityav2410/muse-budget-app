@@ -141,14 +141,14 @@ export function Reports({ initialTab }: { initialTab?: Report } = {}) {
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 min-[900px]:gap-5">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3 min-[900px]:gap-5">
           <button type="button" onClick={nav.back} aria-label="Back" className="flex h-9 w-9 items-center justify-center rounded-control text-on-surface-muted transition-colors hover:bg-surface-subtle hover:text-on-surface min-[900px]:hidden">
             <ChevronLeft size={20} aria-hidden />
           </button>
           <h1 className="t-headline-lg text-on-surface">Reports</h1>
           {/* C133 point 5: five tabs now — the strip scrolls sideways
               inside itself on a phone, the page never scrolls. */}
-          <div className="max-w-full overflow-x-auto">
+          <div className="min-w-0 max-w-full overflow-x-auto">
             <div className="inline-flex items-center rounded-control border border-outline-variant bg-surface-muted p-0.5 whitespace-nowrap" role="tablist" aria-label="Choose a report">
               {([["spending", "Spending"], ["cashflow", "Cash flow"], ["trends", "Trends"], ["year", "Year"], ["networth", "Net worth"]] as [Report, string][]).map(([r, label]) => (
                 <button

@@ -1,37 +1,81 @@
 # Budget AI
 
-A household budget app: three tabs (Budget, Home, Transactions), sentence-first
-screens, goals, bills and a checking forecast, backed by a single Google Sheet
-as the data store.
+A private household budget app that runs inside [Muse](https://muse.ai). Your
+data stays in one Google Sheet that you own. There is no server to rent and no
+subscription.
 
-This repository is the shared source of truth for the app. It was previously
-developed as a Muse Space; from 2026-12-26 all changes are coordinated here
-through branches and pull requests so multiple AI collaborators (Muse,
-Claude) and the owner can review each other's work.
+> **Status: in development.** Used and tested with made-up households. Not
+> ready for other people to install yet.
 
-## Layout
+## What it does
 
-- `app/` — the application source (the Muse Space build):
-  - `app/client/src/` — React client (screens, widget kit, demo household)
-  - `app/server/src/` — server actions, schema and privileged operations
-  - `app/drizzle/` — database migrations, in order
-  - `app/package.json`, `app/space.json` — package and space metadata
-- `engine/` — the Python sync engine (Google Sheets I/O, statement parsing)
-  with its tests.
-- `docs/` — technical documentation, the visual design system, and the
-  manifest of the original 2026-12-23 source export.
+- **Budget** by month or by year, by type (Everyday, Monthly bills,
+  Non-Monthly/Annual, Saving) or by group (Housing, Food, Kids and so on)
+- **Planner**: the whole year as a spreadsheet, with percent of income, for
+  both budget and pay
+- **Income** from payslips: pay every two weeks or twice a month, 401(k), Roth,
+  HSA, stock sold; templates for the United States and India
+- **Recurring charges** on any schedule, a calendar, and a forecast of whether
+  checking covers them
+- **Transactions** with rules, splits, notes and a short review list
+- **Goals**, **net worth** over the years, and things you own (homes, cars,
+  gold) with dated values
+- **Several currencies** side by side, each amount kept as it was typed
+- **Two people**, one shared sheet, and Undo for every change
 
-## Notes
+## How it works, in one picture
 
-- The demo data in the app (`made-up-household.json`, demo household code) is
-  entirely made up. No real household's transactions, balances, account
-  numbers or sheet/workbook IDs are in this repository — and none may be
-  added. See CONTRIBUTING.md.
-- Font files (`.woff2`) and build output (`dist/`, `.tsbuildinfo`) are not
-  tracked; they are produced by the build.
-- `app/package.json` references the Muse Space runtime SDK, which is provided
-  by the Muse platform when the app runs as a Space.
+```mermaid
+flowchart LR
+  UI[App screens] --> A[Server actions]
+  Chat[Muse chat] -. planned .-> A
+  A --> DB[(App database<br/>answers at once)]
+  A --> Q[Waiting list]
+  Q -->|seconds later| S[(Your Google Sheet<br/>the record)]
+  Bank[Bank sync engine] --> S
+  S -->|refresh| DB
+```
 
-## Workflow
+A tap changes the app's own database first, so the screen answers at once. The
+change then waits in a list until it is safely in your sheet. More in
+[Architecture](docs/ARCHITECTURE.md).
 
-All changes land through pull requests — see CONTRIBUTING.md.
+## Try it on your computer
+
+You need [Bun](https://bun.sh) and Python 3. No Muse account and no Google
+account: it opens with a made-up household.
+
+```bash
+tools/local/run.sh serve    # then open http://localhost:4600
+tools/local/run.sh all      # type checks and tests
+LOCAL_SAVE=1 tools/local/run.sh bun test tools/local   # saving, end to end
+```
+
+## Documents
+
+| Document | What is in it |
+| --- | --- |
+| [Specification](docs/SPEC.md) | What the app does and the rules it follows |
+| [Architecture](docs/ARCHITECTURE.md) | How it is built, saves, syncs and stays private |
+| [Roadmap](docs/ROADMAP.md) | What is done, next and later |
+| [Contributing](CONTRIBUTING.md) | How changes are made and reviewed |
+| [Security](SECURITY.md) | What is protected and how to report a problem |
+
+## To do
+
+- [x] Budget, Planner, income, recurring, rules, goals, net worth
+- [x] Saving tested end to end against an in-memory sheet
+- [ ] Bring in statements and payslips from PDF and Excel files
+- [ ] Muse chat works the app through the same actions
+- [ ] Rehearse the live update on a private copy of a real sheet
+- [ ] Setup in steps, with progress and a walkthrough for new users
+- [ ] Version number, "What's new" and an Update button
+- [ ] Install guide and 3 to 5 short videos
+- [ ] First public release
+
+The full list is in the [Roadmap](docs/ROADMAP.md).
+
+## Licence
+
+[MIT](LICENSE). Budget AI is not financial advice and is not affiliated with
+Meta, Google or any bank.

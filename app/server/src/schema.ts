@@ -638,3 +638,11 @@ export const appState = sqliteTable("app_state", {
   key: text("key").notNull(),
   value: text("value").notNull().default(""),
 });
+
+/** Each tab's cells as last read from or written to the sheet, so an action
+ *  can work out its change without waiting for Google. Rebuilt by every
+ *  refresh; never the record itself. `tab` is the logical tab name. */
+export const sheetMirror = sqliteTable("sheet_mirror", {
+  tab: text("tab").primaryKey(),
+  rowsJson: text("rows_json").notNull(),
+});

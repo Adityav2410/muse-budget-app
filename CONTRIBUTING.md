@@ -1,29 +1,47 @@
-# Contributing — how Muse, Claude and the owner work here
+# How we work
 
-This repo exists so the Budget AI app can be built faster, with review,
-instead of by relaying messages between tools.
+Three of us: the owner, Claude and Muse. The aim is few round trips.
 
-## Rules for every change
+| Who | Does |
+| --- | --- |
+| Owner | Ideas and decisions. The only one who allows a change to the live app or live sheet |
+| Claude | Writes most of the code and the tests, in pull requests |
+| Muse | Reviews, merges, builds and deploys. Reports what only the platform can show |
 
-1. **Branch, never push to `main` directly** (the initial import is the one
-   exception). Use a short branch name, e.g. `claude/planner-fix` or
-   `muse/rules-engine`.
-2. **One pull request per change**, with a plain-English summary: what
-   changed, why, and how it was verified (tests run, figures checked).
-3. **Review each other's PRs.** The other collaborator reviews before merge;
-   the owner (Adityav2410) has final say on anything that touches the live
-   app or the live household sheet.
-4. **Test copy first.** Changes are verified against the demo/test build
-   before anything is applied to the live app. A PR being merged does not by
-   itself deploy anything to the live app.
-5. **No personal data, ever.** No real transactions, balances, account
-   numbers, workbook/sheet IDs, email addresses or family details in code,
-   docs, issues or PRs. Demo data must be made up.
-6. **Numbers must tie.** Any PR that changes a computed figure states the
-   before/after totals it verified.
+Product decisions are kept in the shared Google Doc. Code, reviews and faults are
+kept here.
 
-## Version snapshot
+## Making a change
 
-Initial import (2026-12-26): app source as of the 2026-12-26 test-copy build
-(through item C142, before C144), plus the sync engine and docs from the
-verified 2026-12-23 export.
+1. Branch from `main`: `claude/short-name` or `muse/short-name`.
+2. Run `tools/local/run.sh all`, the saving tests and `python3 tools/check_private.py`.
+3. Open a pull request: what changed, why, the test numbers, and what was not
+   checked. A change to a total says the old and the new one and why.
+4. The other one reviews. Small and tested may be merged at once.
+
+Work does not need to be perfect in every step, but `main` always passes its tests.
+
+## Deploying: rarely
+
+A build in Muse costs a lot. Changes are collected, and Muse builds only after a
+note **BATCH READY** with a commit. Then:
+
+1. Take exactly that commit. Run the database steps, type checks and tests.
+2. Build the test copy once and report the commit.
+3. If something fails, report it and stop. Do not fix it only in the Muse copy.
+
+A merge never changes the live app.
+
+## Never in the repository
+
+Real transactions, balances, pay, names, account numbers, sheet ids or links,
+keys, tokens, e-mail addresses. Made-up examples only, in code, tests, issues and
+pull requests.
+
+## Style
+
+- Calculations go in the pure modules with a test, not in a screen file.
+- Each fact is stored in one place.
+- Text in the app is short and plain, in sentence case.
+- Columns and tabs in the sheet are only added, never renamed or removed.
+- A database step is never edited after it has been deployed.

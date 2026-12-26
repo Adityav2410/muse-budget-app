@@ -11,6 +11,7 @@
 // paycheck columns add up.
 
 import { annualSchedule } from "./annual";
+import { monthIncome, type IncomeSource } from "./paychecks";
 
 // ---------------------------------------------------------------------------
 // Reading what a person types in a cell (C134 + C138 points 8 and 9)
@@ -146,6 +147,32 @@ export interface PlannerLineInput {
   planned: number[];
   /** The 12 spent amounts, in cents. */
   spent: number[];
+}
+
+/** What each saving line of the pay (401(k), Roth, HSA …) puts into the
+ *  budget each month, for the whole household: two people's 401(k) are one
+ *  row. The rows always add up to the "From paychecks" amount, to the cent,
+ *  whether a pay is evened out or its extra paycheck is kept separate. */
+export function paycheckSavingRows(sources: IncomeSource[], year: number): { name: string; planned: number[] }[] {
+  const rows = new Map<string, { name: string; planned: number[] }>();
+  for (const s of sources) {
+    const lines = s.lines.filter((l) => l.counts === "saving" && l.amountCents > 0);
+    const perPaycheck = lines.reduce((n, l) => n + l.amountCents, 0);
+    if (perPaycheck === 0) continue;
+    for (let m = 0; m < 12; m++) {
+      const counted = monthIncome([s], `${year}-${String(m + 1).padStart(2, "0")}`).savingCents;
+      let left = counted;
+      lines.forEach((l, i) => {
+        const part = i === lines.length - 1 ? left : Math.round((counted * l.amountCents) / perPaycheck);
+        left -= part;
+        const key = l.name.trim().toLowerCase();
+        const row = rows.get(key) ?? { name: l.name, planned: Array<number>(12).fill(0) };
+        row.planned[m] = (row.planned[m] ?? 0) + part;
+        rows.set(key, row);
+      });
+    }
+  }
+  return [...rows.values()];
 }
 
 export interface PlannerSummaryRow {
