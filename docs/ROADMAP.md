@@ -1,0 +1,47 @@
+# Roadmap
+
+Order can change. "C" numbers are the items used while planning.
+
+## Done, on the test copy
+
+- [x] Budget month and year, items inside categories, yearly costs
+- [x] Income, paychecks, third paycheck or evened out, India and US payslips
+- [x] Planner for budget and income (C134, C138, C139)
+- [x] Recurring charges on any schedule, charged automatically (C131, C135)
+- [x] Rule builder, rules applied to past purchases, undo (C111 to C116)
+- [x] Category groups and a better starting set (C141)
+- [x] Numbers on every chart (C130, C140)
+- [x] Things you own, dated values, net worth report, several currencies (C133)
+- [x] Taps answer without waiting for Google; quick edits build on each other
+- [x] Local kit and saving tests
+
+## Now
+
+- [ ] Statements and payslips from CSV, Excel, OFX and PDF; drag and drop (C144, C147, C152)
+- [ ] Muse chat through the same actions; 2-second check for changes (C137, C142, C153)
+- [ ] Setup in steps that can continue after a stop (C153)
+- [ ] Look at every page at 390 px and 1,440 px
+- [ ] The bank engine calls the same rule function as the app
+
+## Before the live update
+
+- [ ] Rehearsal on a private copy of the real sheet
+- [ ] Net worth before and after must match, except for the exchange rate
+- [ ] A backup and a tested way back
+
+## Before a public release
+
+- [ ] Version number, "What's new", a weekly check and an Update button (C149)
+- [ ] Rules for people who changed their own copy
+- [ ] Install guide, walkthrough for new users, 3 to 5 short videos
+- [ ] Review of security and architecture by others
+- [ ] New public repository without this history
+- [ ] Decide on opt-in usage counts; no amounts, shops or names, ever
+
+## Later
+
+- [ ] More countries, April to March year, other languages (C109)
+- [ ] Rules written as a sentence or by voice
+- [ ] An outside connector (MCP) on the same actions
+- [ ] Other assistants as hosts
+- [ ] Split `actions.ts` by topic

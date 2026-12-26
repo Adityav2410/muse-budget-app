@@ -50,13 +50,27 @@ function dbOf(ctx: Ctx) {
 type Db = ReturnType<typeof dbOf>;
 type CellValue = string | number;
 type Wb = "ledger" | "plan";
+/** A record's id column (1-based) and its id. */
+interface RowRef { col: number; id: string }
+/** One cell range to put back on Undo; `row` as in SheetOp. */
+interface UndoCell { wb: Wb; range: string; values: CellValue[][]; row?: RowRef }
 
 /** One primitive Sheets write inside a queued action. `set` may carry a
  *  guard: the cells it expects to find, compared numerically when both
  *  sides look numeric (C10), so a partner's or the Sheet's own newer value
  *  is never silently overwritten. */
+type SetOp = Extract<SheetOp, { kind: "set" }>;
 type SheetOp =
-  | { kind: "set"; wb: Wb; range: string; values: CellValue[][]; guard?: { range: string; expect: CellValue[] } }
+  | {
+      kind: "set"; wb: Wb; range: string; values: CellValue[][];
+      guard?: { range: string; expect: CellValue[] };
+      /** Which record this row is. A queued write may wait, and rows can
+       *  move meanwhile (a sort, a deleted row, someone else's insert), so
+       *  the row is found again by this id at the moment of writing. */
+      row?: RowRef;
+      /** With `row`: quietly skip when the record is not in the sheet. */
+      optional?: boolean;
+    }
   | { kind: "append"; wb: Wb; range: string; values: CellValue[][]; keyCols: number };
 
 const PRIVILEGED = [
@@ -273,12 +287,123 @@ async function requireDeployment(ctx: Ctx) {
 
 const wbId = (dep: { ledgerId: string; planId: string }, wb: Wb) => (wb === "ledger" ? dep.ledgerId : dep.planId);
 
-async function readTab(ctx: Ctx, dep: { ledgerId: string; planId: string }, wb: Wb, tab: string, a1 = ""): Promise<string[][]> {
+/** Reads a tab from Google now. Only the drain, the refresh and setup need
+ *  this; an action uses readTab, which answers at once. */
+async function readTabLive(ctx: Ctx, dep: { ledgerId: string; planId: string }, wb: Wb, tab: string, a1 = ""): Promise<string[][]> {
   const { values } = await ctx.executePrivileged(privileged.readSheetValues, {
     spreadsheetId: wbId(dep, wb),
     range: a1 ? rng(physTab(tab), a1) : physTab(tab),
   });
   return values;
+}
+
+// ---------------------------------------------------------------------------
+// The sheet mirror: each tab's cells as last read or written, kept in the
+// app's own database. An action works out its cell changes against
+// "mirror + changes still waiting", so a tap never waits for Google, two
+// quick edits to one record build on each other, and a record added a moment
+// ago can be edited before it has reached the sheet. The drain still checks
+// the real cells before it writes, so a partner's change is never lost.
+// ---------------------------------------------------------------------------
+
+/** Long logs keep only their header row here; nothing edits their rows by
+ *  position. */
+const HEADER_ONLY_TABS = new Set(["ACTION_LOG", "BUDGET_HISTORY", "MONTHLY_MERCHANT"]);
+
+async function mirrorPut(db: Db, tab: string, rows: string[][]): Promise<void> {
+  const kept = HEADER_ONLY_TABS.has(tab) ? rows.slice(0, 1) : rows;
+  const rowsJson = JSON.stringify(kept);
+  await db.insert(schema.sheetMirror).values({ tab, rowsJson })
+    .onConflictDoUpdate({ target: schema.sheetMirror.tab, set: { rowsJson } });
+}
+
+async function mirrorGet(db: Db, tab: string): Promise<string[][] | null> {
+  const [row] = await db.select().from(schema.sheetMirror).where(eq(schema.sheetMirror.tab, tab));
+  return row ? (JSON.parse(row.rowsJson) as string[][]) : null;
+}
+
+async function mirrorDrop(db: Db, tabs?: string[]): Promise<void> {
+  if (tabs) await db.delete(schema.sheetMirror).where(inArray(schema.sheetMirror.tab, tabs));
+  else await db.delete(schema.sheetMirror);
+}
+
+/** The logical name of the tab an op writes to. */
+function opTab(op: SheetOp): string {
+  const phys = op.kind === "append" ? physTab(op.range) : tabOfRange(op.range);
+  return logicalTab(phys) ?? phys;
+}
+
+/** "B12:F12" → where it starts. Every queued cell write is a plain A1 block. */
+function a1Start(range: string): { col: number; row: number } {
+  const a1 = range.slice(range.lastIndexOf("!") + 1);
+  const m = /^\$?([A-Z]+)\$?(\d+)/.exec(a1);
+  if (!m) throw new Error(`Cannot read the cell range ${range}.`);
+  let col = 0;
+  for (const c of m[1]!) col = col * 26 + c.charCodeAt(0) - 64;
+  return { col, row: Number(m[2]) };
+}
+
+/** Moves a one-row range to another row. */
+function atRow(range: string, row: number): string {
+  const cut = range.lastIndexOf("!") + 1;
+  return range.slice(0, cut) + range.slice(cut).replace(/([A-Z]+)\d+/g, `$1${row}`);
+}
+
+/** 1-based row holding a record, or 0. */
+function rowOf(rows: string[][], ref: RowRef): number {
+  for (let i = 1; i < rows.length; i++) if ((rows[i]?.[ref.col - 1] ?? "").trim() === ref.id) return i + 1;
+  return 0;
+}
+
+/** Applies queued ops to a tab's rows, in order, exactly as the drain will. */
+function applyOps(rows: string[][], ops: SheetOp[]): string[][] {
+  const out = rows.map((r) => [...r]);
+  const text = (v: CellValue | undefined) => String(v ?? "");
+  for (const op of ops) {
+    if (op.kind === "append") {
+      const keyOf = (r: CellValue[]) => r.slice(0, op.keyCols).map((c) => text(c).trim()).join("|");
+      const seen = new Set(out.slice(1).map(keyOf));
+      for (const r of op.values) if (!seen.has(keyOf(r))) out.push(r.map(text));
+      continue;
+    }
+    const start = a1Start(op.range);
+    const first = op.row ? rowOf(out, op.row) : start.row;
+    if (!first) continue;
+    op.values.forEach((cells, i) => {
+      const y = first - 1 + i;
+      while (out.length <= y) out.push([]);
+      const target = out[y]!;
+      cells.forEach((v, j) => {
+        const x = start.col - 1 + j;
+        while (target.length <= x) target.push("");
+        target[x] = text(v);
+      });
+    });
+  }
+  return out;
+}
+
+/** The changes to one tab that have not reached the sheet yet, oldest first. */
+async function waitingOps(db: Db, tab: string): Promise<SheetOp[]> {
+  const writes = await db.select().from(schema.pendingWrites).orderBy(asc(schema.pendingWrites.id));
+  return writes.flatMap((w) => (JSON.parse(w.opsJson) as SheetOp[]).slice(w.stepsDone)).filter((op) => opTab(op) === tab);
+}
+
+/** A tab as it will be once every waiting change has landed. Answers from the
+ *  mirror; reads Google only for a tab the mirror does not hold. */
+async function readTab(ctx: Ctx, dep: { ledgerId: string; planId: string }, wb: Wb, tab: string, a1 = ""): Promise<string[][]> {
+  const db = ctx.db<typeof schema>();
+  const headerOnly = HEADER_ONLY_TABS.has(tab);
+  let rows = headerOnly && a1 !== "1:1" ? null : await mirrorGet(db, tab);
+  if (!rows) {
+    rows = await readTabLive(ctx, dep, wb, tab);
+    await mirrorPut(db, tab, rows);
+  }
+  if (!headerOnly) rows = applyOps(rows, await waitingOps(db, tab));
+  if (a1 === "") return rows;
+  const span = /^(\d+):(\d+)$/.exec(a1);
+  if (!span) throw new Error(`readTab takes whole rows, not ${a1}.`);
+  return rows.slice(Number(span[1]) - 1, Number(span[2]));
 }
 
 /** Header name → 1-based column index for a tab, from its first row. */
@@ -297,9 +422,9 @@ const cell = (row: string[] | undefined, headers: Map<string, number>, name: str
   return idx ? (row[idx - 1] ?? "") : "";
 };
 
-/** Finds a row by the value of its ID column. Returns the 1-based sheet row
- *  number and the row's current values, read fresh — never a remembered
- *  position (A3). */
+/** Finds a row by the value of its ID column: its row number, its values
+ *  with every waiting change applied, and the reference the drain uses to
+ *  find it again when it writes (A3). */
 async function findRowById(
   ctx: Ctx,
   dep: { ledgerId: string; planId: string },
@@ -307,7 +432,7 @@ async function findRowById(
   tab: string,
   idColumn: string,
   id: string,
-): Promise<{ rowNumber: number; row: string[]; headers: Map<string, number> } | null> {
+): Promise<Found | null> {
   const rows = await readTab(ctx, dep, wb, tab);
   if (rows.length === 0) return null;
   const headers = headerMap(rows);
@@ -315,7 +440,7 @@ async function findRowById(
   if (!col) return null;
   for (let i = 1; i < rows.length; i++) {
     if ((rows[i]?.[col - 1] ?? "").trim() === id) {
-      return { rowNumber: i + 1, row: rows[i] ?? [], headers };
+      return { rowNumber: i + 1, row: rows[i] ?? [], headers, ref: { col, id } };
     }
   }
   return null;
@@ -329,7 +454,7 @@ async function indexTab(ctx: Ctx, dep: { ledgerId: string; planId: string }, tab
   const at = new Map(rows.map((r, i) => [(r[col - 1] ?? "").trim(), i] as const));
   return (id: string): Found | null => {
     const i = at.get(id);
-    return i ? { rowNumber: i + 1, row: rows[i] ?? [], headers } : null;
+    return i ? { rowNumber: i + 1, row: rows[i] ?? [], headers, ref: { col, id } } : null;
   };
 }
 
@@ -413,7 +538,7 @@ function actionLogRow(actionId: string, ctx: Ctx, action: string, summary: strin
 async function appendOnce(ctx: Ctx, dep: { ledgerId: string; planId: string }, op: Extract<SheetOp, { kind: "append" }>): Promise<void> {
   const tab = op.range;
   const keyOf = (row: CellValue[]) => row.slice(0, op.keyCols).map((c) => String(c ?? "").trim()).join("|");
-  const existing = await readTab(ctx, dep, op.wb, tab, `A2:${colLetter(Math.max(1, op.keyCols))}`);
+  const existing = await readTabLive(ctx, dep, op.wb, tab, `A2:${colLetter(Math.max(1, op.keyCols))}`);
   const seen = new Set(existing.map((r) => keyOf(r)));
   const missing = op.values.filter((row) => !seen.has(keyOf(row)));
   if (missing.length > 0) {
@@ -441,16 +566,50 @@ function valuesEqual(a: CellValue | undefined, b: CellValue | undefined): boolea
   return String(a ?? "").trim() === String(b ?? "").trim();
 }
 
-async function executeOp(ctx: Ctx, dep: { ledgerId: string; planId: string }, op: SheetOp): Promise<void> {
-  if (op.kind === "append") return appendOnce(ctx, dep, op);
+/** Puts each op on the row its record is on right now: one read of the id
+ *  column for the lot. A record that is gone is an error, except when the op
+ *  only clears it (a retry after the clearing landed) or is optional. */
+async function locate(ctx: Ctx, dep: { ledgerId: string; planId: string }, ops: SetOp[]): Promise<SetOp[]> {
+  const columns = new Map<string, string[][]>();
+  const out: SetOp[] = [];
+  for (const op of ops) {
+    if (!op.row) { out.push(op); continue; }
+    const tab = tabOfRange(op.range);
+    const letter = colLetter(op.row.col);
+    const key = `${tab}|${letter}`;
+    let ids = columns.get(key);
+    if (!ids) {
+      const { values } = await ctx.executePrivileged(privileged.readSheetValues, {
+        spreadsheetId: wbId(dep, op.wb), range: rng(tab, `${letter}1:${letter}`),
+      });
+      ids = values;
+      columns.set(key, ids);
+    }
+    const at = rowOf(ids, { col: 1, id: op.row.id });
+    if (!at) {
+      if (op.optional || op.values.every((r) => r.every((v) => v === ""))) continue;
+      throw new Error("That record is no longer in the sheet. Your change was kept here, but not written.");
+    }
+    out.push({
+      ...op, range: atRow(op.range, at),
+      ...(op.guard ? { guard: { ...op.guard, range: atRow(op.guard.range, at) } } : {}),
+    });
+  }
+  return out;
+}
+
+async function executeOp(ctx: Ctx, dep: { ledgerId: string; planId: string }, queued: SheetOp): Promise<void> {
+  if (queued.kind === "append") return appendOnce(ctx, dep, queued);
+  const [op] = await locate(ctx, dep, [queued]);
+  if (!op) return;
   if (op.guard) {
     const { values: current } = await ctx.executePrivileged(privileged.readSheetValues, {
       spreadsheetId: wbId(dep, op.wb),
       range: physRange(op.guard.range),
     });
     const flat = (current[0] ?? []).map((v) => v as CellValue);
-    const mismatch = op.guard.expect.some((expect, i) => !valuesEqual(flat[i], expect));
-    if (mismatch) {
+    const same = (want: CellValue[]) => want.every((v, i) => valuesEqual(flat[i], v));
+    if (!same(op.guard.expect) && !same(op.values[0] ?? [])) {
       throw new Error(
         `The sheet has a different value now (${flat.join(", ") || "blank"}). Your change was kept here, but not written over it.`,
       );
@@ -466,7 +625,9 @@ async function executeOp(ctx: Ctx, dep: { ledgerId: string; planId: string }, op
 /** Several cell writes at once: read every guard in one call, stop if any
  *  cell has changed, then write them all in one call. A cell that already
  *  holds the new value is fine, so a retry is harmless. */
-async function executeSets(ctx: Ctx, dep: { ledgerId: string; planId: string }, ops: Extract<SheetOp, { kind: "set" }>[]): Promise<void> {
+async function executeSets(ctx: Ctx, dep: { ledgerId: string; planId: string }, queued: SetOp[]): Promise<void> {
+  const ops = await locate(ctx, dep, queued);
+  if (ops.length === 0) return;
   const spreadsheetId = wbId(dep, ops[0]!.wb);
   const guarded = ops.filter((op) => op.guard);
   if (guarded.length > 0) {
@@ -570,7 +731,7 @@ async function bumpSyncVersions(ctx: Ctx, dep: { ledgerId: string; planId: strin
   if (real.length === 0) return;
   try {
     const writer = await writerIdOf(ctx);
-    const rows = await readTab(ctx, dep, "ledger", "Sync");
+    const rows = await readTabLive(ctx, dep, "ledger", "Sync");
     const headers = headerMap(rows);
     const wCol = headers.get("writer") ?? 1;
     const tCol = headers.get("tab") ?? 2;
@@ -608,6 +769,15 @@ async function bumpSyncVersions(ctx: Ctx, dep: { ledgerId: string; planId: strin
     }
   } catch {
     // Sync bookkeeping must never fail a save that already landed.
+  }
+}
+
+/** A write reached the sheet: the mirror now holds it too. */
+async function mirrorLanded(db: Db, ops: SheetOp[]): Promise<void> {
+  for (const tab of new Set(ops.map(opTab))) {
+    if (HEADER_ONLY_TABS.has(tab)) continue;
+    const rows = await mirrorGet(db, tab);
+    if (rows) await mirrorPut(db, tab, applyOps(rows, ops.filter((op) => opTab(op) === tab)));
   }
 }
 
@@ -671,7 +841,7 @@ async function drainQueue(ctx: Ctx): Promise<{ drained: number; failed: number }
     if (w.lane !== "batch" || blockedEntities.has(w.entityKey)) continue;
     const ops = JSON.parse(w.opsJson) as SheetOp[];
     ops.forEach((op, idx) => {
-      if (idx < w.stepsDone || op.kind !== "set" || op.guard) return;
+      if (idx < w.stepsDone || op.kind !== "set" || op.guard || op.row) return;
       const key = coalesceKey(op);
       const prev = coalesced.get(key);
       if (prev) {
@@ -706,7 +876,7 @@ async function drainQueue(ctx: Ctx): Promise<{ drained: number; failed: number }
         let done = w.stepsDone;
         while (done < ops.length) {
           const op = ops[done]!;
-          if (op.kind === "set" && !op.guard && coalesced.has(coalesceKey(op))) done++;
+          if (op.kind === "set" && !op.guard && !op.row && coalesced.has(coalesceKey(op))) done++;
           else break;
         }
         if (done > w.stepsDone) preExecuted.set(w.writeId, done);
@@ -734,6 +904,7 @@ async function drainQueue(ctx: Ctx): Promise<{ drained: number; failed: number }
     // Already claimed atomically above: this drain owns the write.
     try {
       await runWriteOps(ctx, dep, w, preExecuted);
+      await mirrorLanded(db, JSON.parse(w.opsJson) as SheetOp[]);
       await db.delete(schema.pendingWrites).where(eq(schema.pendingWrites.id, w.id));
       drained++;
     } catch (err) {
@@ -1001,6 +1172,17 @@ async function runRefresh(ctx: Ctx, light: boolean, only?: Set<string>): Promise
     batchRead(ctx, dep.ledgerId, ledgerTabs),
     batchRead(ctx, dep.planId, [...planTabs, ...yearTabs]),
   ]);
+
+  if (!targeted && !light) await mirrorDrop(db);
+  for (const [tab, rows] of [...ledger, ...plan]) if (tab !== "Sync") await mirrorPut(db, tab, rows);
+  // A change still waiting (Sheets was unreachable, or it clashed and needs
+  // the person) stays on screen: what is shown is always their latest word.
+  for (const side of [ledger, plan]) {
+    for (const [tab, rows] of side) {
+      const waiting = await waitingOps(db, tab);
+      if (waiting.length > 0) side.set(tab, applyOps(rows, waiting));
+    }
+  }
 
   const get = (m: Map<string, string[][]>, tab: string) => objectsOf(m.get(tab) ?? []);
   const settingsRows = get(ledger, "SETTINGS").rows;
@@ -1635,6 +1817,9 @@ interface Found {
   rowNumber: number;
   row: string[];
   headers: Map<string, number>;
+  /** Absent only where a tab has no single id column (then the guard on the
+   *  old values is what keeps a write off the wrong row). */
+  ref?: RowRef;
 }
 
 /** Accumulates cell changes to one sheet row, grouping contiguous columns
@@ -1673,7 +1858,20 @@ class RowEdit {
     return rng(this.tab, `${colLetter(start)}${this.found.rowNumber}:${colLetter(start + count - 1)}${this.found.rowNumber}`);
   }
   ops(): SheetOp[] {
-    return this.groups(this.changes).map((g) => {
+    // "updated_at" is bookkeeping: another writer touching the same record
+    // today must not make a change to a different cell look like a clash.
+    const stamp = this.found.headers.get("updated_at");
+    const main = new Map(this.changes);
+    const stamped = stamp != null && this.found.ref && main.size > 1 && main.has(stamp) ? main.get(stamp) : undefined;
+    if (stamped !== undefined) main.delete(stamp!);
+    const ops = this.guarded(main);
+    if (stamped !== undefined) {
+      ops.push({ kind: "set", wb: this.wb, range: this.rangeFor(stamp!, 1), values: [[stamped]], row: this.found.ref });
+    }
+    return ops;
+  }
+  private guarded(changes: Map<number, CellValue>): SheetOp[] {
+    return this.groups(changes).map((g) => {
       const expect: CellValue[] = [];
       for (let i = 0; i < g.cells.length; i++) expect.push(this.found.row[g.start + i - 1] ?? "");
       return {
@@ -1682,14 +1880,18 @@ class RowEdit {
         range: this.rangeFor(g.start, g.cells.length),
         values: [g.cells],
         guard: { range: this.rangeFor(g.start, g.cells.length), expect },
+        ...(this.found.ref ? { row: this.found.ref } : {}),
       };
     });
   }
   /** The writes that put the row back as it was. */
-  undoCells(): { wb: Wb; range: string; values: CellValue[][] }[] {
+  undoCells(): UndoCell[] {
     const before = new Map<number, CellValue>();
     for (const idx of this.changes.keys()) before.set(idx, this.found.row[idx - 1] ?? "");
-    return this.groups(before).map((g) => ({ wb: this.wb, range: this.rangeFor(g.start, g.cells.length), values: [g.cells] }));
+    return this.groups(before).map((g) => ({
+      wb: this.wb, range: this.rangeFor(g.start, g.cells.length), values: [g.cells],
+      ...(this.found.ref ? { row: this.found.ref } : {}),
+    }));
   }
 }
 
@@ -1747,7 +1949,7 @@ function applyCategoryLocal(_txn: TxnRow, cat: CatRow, actor: string): Partial<T
 
 interface CategorizeOutcome {
   ops: SheetOp[];
-  undoCells: { wb: Wb; range: string; values: CellValue[][] }[];
+  undoCells: UndoCell[];
   updatedTxnIds: string[];
   resolvedItemIds: string[];
 }
@@ -1997,7 +2199,7 @@ interface UndoPayload {
   splits?: { parentTxnId: string; childIds: string[]; parentExcludeBefore: string }[];
   /** ruleApply: review items the application created (undo resolves them). */
   reviewItemIds?: string[];
-  cells?: { wb: Wb; range: string; values: CellValue[][] }[];
+  cells?: UndoCell[];
   /** addOwed: the appended row is found by this id at undo time (the fast
    *  save path returns before the append lands, so the row number is only
    *  known then — the same pattern as addTxn). */
@@ -2031,11 +2233,13 @@ async function markUndone(
     .update(schema.actionLog)
     .set({ undoneBy: undoActionId })
     .where(eq(schema.actionLog.actionId, original.actionId));
-  const found = await findRowById(ctx, dep, "ledger", "ACTION_LOG", "action_id", original.actionId);
-  if (!found) return [];
-  const edit = new RowEdit(found, "ACTION_LOG", "ledger");
-  edit.set("undone_by", undoActionId);
-  return edit.ops().map((op) => (op.kind === "set" ? { ...op, guard: undefined } : op));
+  const headers = await tabHeaders(ctx, dep, "ledger", "ACTION_LOG");
+  const col = headers.get("undone_by");
+  if (!col) return [];
+  return [{
+    kind: "set", wb: "ledger", range: rng("ACTION_LOG", `${colLetter(col)}2`), values: [[undoActionId]],
+    row: { col: headers.get("action_id") ?? 1, id: original.actionId }, optional: true,
+  }];
 }
 
 /** One reversing goal entry (sheet op + local row) for an entry being
@@ -2109,7 +2313,7 @@ async function applyUndo(ctx: Ctx, original: typeof schema.actionLog.$inferSelec
   let summary = `Undid: ${original.summary}`;
 
   if (undo.kind === "cells") {
-    for (const c of undo.cells ?? []) ops.push({ kind: "set", wb: c.wb, range: c.range, values: c.values });
+    for (const c of undo.cells ?? []) ops.push({ kind: "set", ...c });
   } else if (undo.kind === "moves") {
     const headers = await tabHeaders(ctx, dep, "ledger", "BUDGET_MOVES");
     const rows: CellValue[][] = [];
@@ -2224,14 +2428,14 @@ async function applyUndo(ctx: Ctx, original: typeof schema.actionLog.$inferSelec
         ops.push({
           kind: "set",
           wb: "ledger",
-          range: rng("OWED", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`),
+          range: rng("OWED", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`), row: found.ref,
           values: [found.row.map(() => "")],
         });
       }
     }
     await db.delete(schema.owedItems).where(eq(schema.owedItems.owedId, undo.owedId));
   } else if (undo.kind === "items") {
-    for (const c of undo.cells ?? []) ops.push({ kind: "set", wb: c.wb, range: c.range, values: c.values });
+    for (const c of undo.cells ?? []) ops.push({ kind: "set", ...c });
     // Rows the change appended: if its write is still queued untouched,
     // strip the ITEMS appends from it so they never land (the owedBlank
     // pattern); otherwise blank the landed rows in place.
@@ -2252,7 +2456,7 @@ async function applyUndo(ctx: Ctx, original: typeof schema.actionLog.$inferSelec
           ops.push({
             kind: "set",
             wb: "ledger",
-            range: rng("ITEMS", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`),
+            range: rng("ITEMS", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`), row: found.ref,
             values: [found.row.map(() => "")],
           });
         }
@@ -2321,7 +2525,7 @@ async function applyUndo(ctx: Ctx, original: typeof schema.actionLog.$inferSelec
         ops.push({
           kind: "set",
           wb: "ledger",
-          range: rng("RULES", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`),
+          range: rng("RULES", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`), row: found.ref,
           values: [found.row.map(() => "")],
         });
       }
@@ -2346,7 +2550,7 @@ async function applyUndo(ctx: Ctx, original: typeof schema.actionLog.$inferSelec
       conditionsJson: r.conditionsJson, actionsJson: r.actionsJson, sentence: r.sentence,
     });
   } else if (undo.kind === "ruleApply" || undo.kind === "ruleSaveApply") {
-    for (const c of undo.cells ?? []) ops.push({ kind: "set", wb: c.wb, range: c.range, values: c.values });
+    for (const c of undo.cells ?? []) ops.push({ kind: "set", ...c });
     for (const s of undo.splits ?? []) {
       for (const childId of s.childIds) {
         const found = await findRowById(ctx, dep, "ledger", "TRANSACTIONS", "txn_id", childId);
@@ -2401,7 +2605,7 @@ async function applyUndo(ctx: Ctx, original: typeof schema.actionLog.$inferSelec
           ops.push({
             kind: "set",
             wb: "ledger",
-            range: rng("RULES", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`),
+            range: rng("RULES", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`), row: found.ref,
             values: [found.row.map(() => "")],
           });
         }
@@ -2413,7 +2617,7 @@ async function applyUndo(ctx: Ctx, original: typeof schema.actionLog.$inferSelec
     // and the rule it made goes away — the ruleRow pattern: strip its
     // RULES append from the still-queued write when it has not landed
     // yet, else blank the landed row.
-    for (const c of undo.cells ?? []) ops.push({ kind: "set", wb: c.wb, range: c.range, values: c.values });
+    for (const c of undo.cells ?? []) ops.push({ kind: "set", ...c });
     if (undo.merchant) {
       await db
         .update(schema.merchantMappings)
@@ -2436,7 +2640,7 @@ async function applyUndo(ctx: Ctx, original: typeof schema.actionLog.$inferSelec
         ops.push({
           kind: "set",
           wb: "ledger",
-          range: rng("RULES", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`),
+          range: rng("RULES", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`), row: found.ref,
           values: [found.row.map(() => "")],
         });
       }
@@ -3140,15 +3344,15 @@ function starterPlanLineRows(year: number, answers?: StarterSetupAnswers | null)
 }
 
 /** The Income <year> tab's full row set: the three header rows, then the
- *  starter paycheck lines — two $5,000 take-home paychecks a month: gross
- *  $6,050 per paycheck, less 401(k) $800 and Roth $250 per paycheck. */
+ *  usual lines with no amounts. A new household starts at zero and enters
+ *  its own pay in Paycheck setup — nothing here invents an income. */
 function starterIncomeRows(): CellValue[][] {
   return [
     ...yearTabRows(),
-    yearAmountRow("Gross pay", 12100),
-    yearAmountRow("401(k) contribution", -1600),
-    yearAmountRow("Roth IRA contribution", -500),
-    yearAmountRow("Salaried Total Income", 10000),
+    yearAmountRow("Gross pay", null),
+    yearAmountRow("401(k) contribution", null),
+    yearAmountRow("Roth IRA contribution", null),
+    yearAmountRow("Salaried Total Income", null),
   ];
 }
 
@@ -3263,7 +3467,7 @@ async function createAndConnectWorkbook(ctx: Ctx, name: string, answers?: Starte
   // never overwrites data.
   const writes: { range: string; values: CellValue[][] }[] = [];
   for (const tab of tabs) {
-    const current = await readTab(ctx, { ledgerId: workbookId, planId: workbookId }, "ledger", tab.title === "Transactions" ? "TRANSACTIONS" : tab.title).catch(() => [] as string[][]);
+    const current = await readTabLive(ctx, { ledgerId: workbookId, planId: workbookId }, "ledger", tab.title === "Transactions" ? "TRANSACTIONS" : tab.title).catch(() => [] as string[][]);
     const firstCell = (current[0]?.[0] ?? "").trim();
     const expectedFirst = String(tab.rows[0]?.[0] ?? "");
     if (firstCell === expectedFirst && current.length >= tab.rows.length) continue;
@@ -3479,7 +3683,7 @@ export const Actions = {
       // Sheets contracts, so the check runs on the Sync tab alone (the
       // design's stated fallback); edits typed straight into the sheet are
       // caught by the nightly/manual full read instead.
-      const { rows } = objectsOf(await readTab(ctx, dep, "ledger", "Sync"));
+      const { rows } = objectsOf(await readTabLive(ctx, dep, "ledger", "Sync"));
       const stored = await db.select().from(schema.syncVersions);
       const storedMap = new Map(stored.map((r) => [`${r.writer}|${r.tab}`, r.version]));
       const otherMoved: string[] = [];
@@ -4370,7 +4574,7 @@ export const Actions = {
       const dep = await requireDeployment(ctx);
       const db = ctx.db<typeof schema>();
       const ops: SheetOp[] = [];
-      const undoCells: { wb: Wb; range: string; values: CellValue[][] }[] = [];
+      const undoCells: UndoCell[] = [];
       for (const txnId of args.txnIds) {
         const found = await findRowById(ctx, dep, "ledger", "TRANSACTIONS", "txn_id", txnId);
         if (!found) continue;
@@ -4829,7 +5033,7 @@ export const Actions = {
       const [item] = await db.select().from(schema.reviewItems).where(eq(schema.reviewItems.itemId, args.itemId));
       if (!item || item.status !== "open") throw new Error("That one has already been decided.");
       const ops: SheetOp[] = [];
-      const undoCells: { wb: Wb; range: string; values: CellValue[][] }[] = [];
+      const undoCells: UndoCell[] = [];
       const today = todayInTz(await tzOf(db));
       const reviewFound = await findRowById(ctx, dep, "ledger", "REVIEW_QUEUE", "item_id", args.itemId);
       if (reviewFound) {
@@ -5120,7 +5324,7 @@ export const Actions = {
           })
           .where(eq(schema.categoryMeta.categoryId, args.id));
         const more: SheetOp[] = [];
-        const moreUndo: { wb: Wb; range: string; values: CellValue[][] }[] = [];
+        const moreUndo: UndoCell[] = [];
         const oldName = cell(found.row, found.headers, "name");
         if (oldName && oldName !== args.name) {
           const renamed = await renameCategoryUses(ctx, dep, oldName, args.name);
@@ -5201,7 +5405,7 @@ export const Actions = {
       const parentIds = new Set(children.filter((c) => !c.deletedAt).map((c) => c.splitParentId));
       const normal = live.filter((t) => !parentIds.has(t.txnId));
       const ops: SheetOp[] = [];
-      const undoCells: { wb: Wb; range: string; values: CellValue[][] }[] = [];
+      const undoCells: UndoCell[] = [];
       if (normal.length > 0) {
         const outcome = await categorizeCore(ctx, dep, normal.map((t) => t.txnId), into, actor, today, false);
         ops.push(...outcome.ops);
@@ -5309,7 +5513,7 @@ export const Actions = {
       const actor = actorOf(ctx);
       const today = todayInTz(await tzOf(db));
       const ops: SheetOp[] = [];
-      const undoCells: { wb: Wb; range: string; values: CellValue[][] }[] = [];
+      const undoCells: UndoCell[] = [];
       let goalId = args.id;
       let planCategoryId = args.planCategoryId;
       // C119b: the target's currency — the caller's code, or the
@@ -6479,7 +6683,7 @@ export const Actions = {
         actionId, label: summary, entityKey: `rule:${args.id}`, lane: "now",
         ops: [{
           kind: "set", wb: "ledger",
-          range: rng("RULES", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`),
+          range: rng("RULES", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`), row: found.ref,
           values: [found.row.map(() => "")],
         }],
         logRow: actionLogRow(actionId, ctx, "deleteRule", summary, "", payload),
@@ -6635,9 +6839,9 @@ export const Actions = {
       const headers = headerMap(rows);
       const idx = rows.findIndex((r, i) => i > 0 && (r[0] ?? "") === args.merchant);
       const ops: SheetOp[] = [];
-      const undoCells: { wb: Wb; range: string; values: CellValue[][] }[] = [];
+      const undoCells: UndoCell[] = [];
       if (idx > 0) {
-        const edit = new RowEdit({ rowNumber: idx + 1, row: rows[idx]!, headers }, "MERCHANTS", "ledger");
+        const edit = new RowEdit({ rowNumber: idx + 1, row: rows[idx]!, headers, ref: { col: headers.get("merchant") ?? 1, id: (rows[idx]![(headers.get("merchant") ?? 1) - 1] ?? "").trim() } }, "MERCHANTS", "ledger");
         edit.set("default_category", cat.name);
         ops.push(...edit.ops());
         undoCells.push(...edit.undoCells());
@@ -6683,7 +6887,7 @@ export const Actions = {
       const headers = headerMap(rows);
       const idx = rows.findIndex((r, i) => i > 0 && (r[0] ?? "") === args.merchant);
       if (idx < 0) throw new Error("That shop is not filed automatically.");
-      const edit = new RowEdit({ rowNumber: idx + 1, row: rows[idx]!, headers }, "MERCHANTS", "ledger");
+      const edit = new RowEdit({ rowNumber: idx + 1, row: rows[idx]!, headers, ref: { col: headers.get("merchant") ?? 1, id: (rows[idx]![(headers.get("merchant") ?? 1) - 1] ?? "").trim() } }, "MERCHANTS", "ledger");
       edit.set("default_category", "");
       await db.update(schema.merchantMappings).set({ defaultCategory: "" }).where(eq(schema.merchantMappings.merchant, args.merchant));
       const actionId = newId("ACT");
@@ -6718,12 +6922,12 @@ export const Actions = {
       // there) and in the snapshot; its old value rides in the undo
       // payload's cells, so Undo brings the habit back whole.
       const ops: SheetOp[] = [];
-      const undoCells: { wb: Wb; range: string; values: CellValue[][] }[] = [];
+      const undoCells: UndoCell[] = [];
       const mRows = await readTab(ctx, dep, "ledger", "MERCHANTS");
       const mHeaders = headerMap(mRows);
       const mIdx = mRows.findIndex((r, i) => i > 0 && (r[0] ?? "") === args.merchant);
       if (mIdx > 0) {
-        const edit = new RowEdit({ rowNumber: mIdx + 1, row: mRows[mIdx]!, headers: mHeaders }, "MERCHANTS", "ledger");
+        const edit = new RowEdit({ rowNumber: mIdx + 1, row: mRows[mIdx]!, headers: mHeaders, ref: { col: mHeaders.get("merchant") ?? 1, id: (mRows[mIdx]![(mHeaders.get("merchant") ?? 1) - 1] ?? "").trim() } }, "MERCHANTS", "ledger");
         edit.set("default_category", "");
         ops.push(...edit.ops());
         undoCells.push(...edit.undoCells());
@@ -7495,6 +7699,7 @@ export const Actions = {
         const sheetId = byTitle.get(title);
         if (sheetId != null) {
           await ctx.executePrivileged(privileged.deleteSheet, { spreadsheetId: dep.planId, sheetId });
+          await mirrorDrop(dbOf(ctx), [logicalTab(title) ?? title]);
           removedTabs.push(title);
         }
       }
@@ -8119,6 +8324,7 @@ export const Actions = {
       await db.delete(schema.settingsKv);
       await db.delete(schema.workbookTabs);
       await db.delete(schema.snapshotMeta);
+      await mirrorDrop(db);
       await db.delete(schema.deploymentConfig);
       // Forget the setup-created workbook too, so a later setup starts
       // genuinely fresh instead of reconnecting to it.
@@ -8305,7 +8511,7 @@ async function setPlanCore(
   dep: { ledgerId: string; planId: string },
   args: { categoryId: string; month: string; cents: number; scope: "month" | "onwards"; reason?: string },
   enqueueSelf = true,
-): Promise<{ actionId: string; writeId: string; ops: SheetOp[]; undoCells: { wb: Wb; range: string; values: CellValue[][] }[] }> {
+): Promise<{ actionId: string; writeId: string; ops: SheetOp[]; undoCells: UndoCell[] }> {
   const db = ctx.db<typeof schema>();
   const [cat] = await db.select().from(schema.categoryMeta).where(eq(schema.categoryMeta.categoryId, args.categoryId));
   if (!cat) throw new Error("That category is no longer in the books.");
@@ -8322,7 +8528,7 @@ async function setPlanCore(
   const block = blocks.find((b) => b.month === monthNum);
   if (!block) throw new Error("That month is not in the plan sheet.");
   const ops: SheetOp[] = [];
-  const undoCells: { wb: Wb; range: string; values: CellValue[][] }[] = [];
+  const undoCells: UndoCell[] = [];
   const target = args.cents / 100;
   const before = await basePlanned(db, args.categoryId, args.month);
   const planRowNow = (await readTab(ctx, dep, "plan", tab, `${line.planRow}:${line.planRow}`))[0] ?? [];
@@ -8455,7 +8661,7 @@ async function itemChangeCore(
       });
 
   const ops: SheetOp[] = [];
-  const undoCells: { wb: Wb; range: string; values: CellValue[][] }[] = [];
+  const undoCells: UndoCell[] = [];
   const blankItemIds: string[] = [];
   const restoreItems: NonNullable<UndoPayload["restoreItems"]> = [];
 
@@ -8594,7 +8800,7 @@ async function itemChangeCore(
     if (found) {
       ops.push({
         kind: "set", wb: "ledger",
-        range: rng("ITEMS", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`),
+        range: rng("ITEMS", `A${found.rowNumber}:${colLetter(Math.max(1, found.headers.size))}${found.rowNumber}`), row: found.ref,
         values: [found.row.map(() => "")],
       });
     }
@@ -8623,7 +8829,7 @@ async function itemChangeCore(
 async function renameCategoryUses(ctx: Ctx, dep: { ledgerId: string; planId: string }, oldName: string, newName: string) {
   const db = ctx.db<typeof schema>();
   const ops: SheetOp[] = [];
-  const undoCells: { wb: Wb; range: string; values: CellValue[][] }[] = [];
+  const undoCells: UndoCell[] = [];
   for (const [tab, col] of [["RULES", "action_category"], ["MERCHANTS", "default_category"], ["RECURRING", "category"]] as const) {
     const rows = await readTab(ctx, dep, "ledger", tab);
     const headers = headerMap(rows);
@@ -8704,18 +8910,12 @@ async function createCategoryCore(
   const year = Number(opts.today.slice(0, 4));
   const tab = `${year}_MONTHLY_BUDGET`;
   const tabs = await db.select().from(schema.workbookTabs);
-  if (tabs.some((t) => t.workbook === "plan" && t.name === tab)) {
+  if (tabs.some((t) => t.name === physTab(tab))) {
     const yearLines = await db.select().from(schema.planLines);
     const rowsThisYear = yearLines.filter((l) => l.month.startsWith(`${year}-`)).map((l) => l.planRow);
     let planRow = Math.max(24, ...rowsThisYear) + 1;
-    for (let probe = 0; probe < 60; probe++) {
-      const { values } = await ctx.executePrivileged(privileged.readSheetValues, {
-        spreadsheetId: dep.planId,
-        range: rng(tab, `A${planRow}`),
-      });
-      if (!values[0]?.[0]) break;
-      planRow++;
-    }
+    const planRows = await readTab(ctx, dep, "plan", tab);
+    while (planRows[planRow - 1]?.[0]) planRow++;
     const headRows = await readTab(ctx, dep, "plan", tab, "1:4");
     const blocks = monthBlocks(headRows);
     ops.push({ kind: "set", wb: "plan", range: rng(tab, `A${planRow}`), values: [[opts.name]] });

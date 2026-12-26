@@ -30,6 +30,13 @@ describe("a new household", () => {
     expect(h.sheets.books.size).toBe(1);
     expect((await h.run("getBootstrap")).configured).toBe(true);
   });
+  test("starts with no invented income or budget", async () => {
+    const d = await h.run("getData");
+    const sum = (rows: { planned?: number; monthly?: number }[]) => rows.reduce((n, r) => n + (r.planned ?? r.monthly ?? 0), 0);
+    expect(sum(d.incomeLines)).toBe(0);
+    expect(sum(d.planLines)).toBe(0);
+    expect(d.transactions.length).toBe(0);
+  });
   test("a stranger cannot read or change anything", async () => {
     await expect(h.run("getData", {}, null)).rejects.toThrow(/private/i);
     const readOnly = { source: "peer", role: "view", name: "Guest" };
@@ -99,5 +106,96 @@ describe("everyday saving", () => {
     await h.run("setTxnNote", { txnId: txn, note: "=IMPORTXML(1)" });
     await drain(h);
     expect(find(h, "Transactions", "=IMPORTXML(1)").length).toBe(1);
+  });
+});
+
+describe("quick work", () => {
+  let x: H; let acct = ""; let txn = ""; const cat: Record<string, string> = {};
+  const data = () => x.run("getData");
+  const calls = async (f: () => Promise<unknown>) => { const n = x.sheets.log.length; await f(); return x.sheets.log.length - n; };
+  const landed = async () => { const s = await drain(x); expect(s.items.map((i: { label: string; error: string }) => `${i.label}: ${i.error}`)).toEqual([]); };
+
+  beforeAll(async () => {
+    x = await makeHarness(appDir);
+    await x.run("createWorkbook", { name: "Made-up budget" });
+    await x.run("createManualAccount", { name: "Card", kind: "bank", country: "US", currency: "USD", cents: 5_000, asOf: "2026-12-01", showInBudget: true });
+    for (const name of ["Bakery", "Books"]) await x.run("saveCategory", { name, kind: "everyday", monthlyCents: 4_000 });
+    const d = await data();
+    acct = d.accounts[0].accountId;
+    for (const c of d.categories) cat[c.name] = c.categoryId;
+  });
+
+  test("a new category has its amount in the plan, also after a refresh", async () => {
+    await landed();
+    await x.run("refreshData");
+    const month = new Date().toISOString().slice(0, 7);
+    const line = (await data()).planLines.find((l: { categoryId: string; month: string }) => l.categoryId === cat.Bakery && l.month === month);
+    expect(line?.monthly).toBe(40);
+  });
+
+  test("a purchase can be added and changed again and again before anything has saved", async () => {
+    const n = await calls(async () => {
+      await x.run("addTransaction", { date: "2026-12-05", merchant: "Shop", amountCents: 100, direction: "spent", accountId: acct, categoryId: cat.Bakery });
+      txn = (await data()).transactions.find((t: { merchant: string }) => t.merchant === "Shop").txnId;
+      await x.run("setTxnNote", { txnId: txn, note: "first" });
+      await x.run("setTxnNote", { txnId: txn, note: "second" });
+      await x.run("categorize", { txnIds: [txn], categoryId: cat.Books });
+      await x.run("categorize", { txnIds: [txn], categoryId: cat.Bakery });
+      await x.run("setTxnTags", { txnIds: [txn], tags: "gift" });
+    });
+    expect(n).toBe(0); // no tap waited for Google
+    await landed();
+    const rows = find(x, "Transactions", "Shop");
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toContain("second");
+    expect(rows[0]).toContain("Bakery");
+    expect(rows[0]).toContain("gift");
+  });
+
+  test("the budget amount can be changed twice in a row", async () => {
+    const month = new Date().toISOString().slice(0, 7);
+    await x.run("setPlan", { categoryId: cat.Bakery, month, cents: 5_000, scope: "onwards" });
+    await x.run("setPlan", { categoryId: cat.Bakery, month, cents: 6_000, scope: "month" });
+    await landed();
+    await x.run("refreshData");
+    const line = (await data()).planLines.find((l: { categoryId: string; month: string }) => l.categoryId === cat.Bakery && l.month === month);
+    expect(line.override).toBe(60);
+    expect(line.monthly).toBe(50);
+  });
+
+  test("change, change, undo: the undo wins even when nothing had saved yet", async () => {
+    await x.run("setTxnNote", { txnId: txn, note: "third" });
+    const r = await x.run("setTxnNote", { txnId: txn, note: "fourth" });
+    await x.run("undo", { actionId: r.actionId });
+    await landed();
+    expect(find(x, "Transactions", "Shop")[0]).toContain("third");
+    expect(find(x, "Changes", r.actionId).some((row) => String(row[6] ?? "") !== "")).toBe(true);
+  });
+
+  test("someone sorting the sheet does not send a change to the wrong purchase", async () => {
+    await x.run("addTransaction", { date: "2026-12-07", merchant: "Other", amountCents: 200, direction: "spent", accountId: acct, categoryId: cat.Books });
+    await landed();
+    await x.run("setTxnNote", { txnId: txn, note: "after the sort" });
+    const rows = tab(x, "Transactions");
+    rows.splice(1, rows.length - 1, ...rows.slice(1).reverse());
+    await landed();
+    expect(find(x, "Transactions", "after the sort")[0]).toContain("Shop");
+    expect(find(x, "Transactions", "Other")[0]).not.toContain("after the sort");
+  });
+
+  test("a partner's change to the same cell is never overwritten, and mine stays on screen", async () => {
+    await x.run("refreshData");
+    await x.run("setTxnNote", { txnId: txn, note: "mine" });
+    const row = find(x, "Transactions", "Shop")[0]!;
+    row[row.indexOf("after the sort")] = "partner's";
+    await x.run("drainWrites");
+    let d = await data();
+    expect(d.sync.failed).toBe(1);
+    expect(find(x, "Transactions", "partner's").length).toBe(1);
+    await x.run("refreshData");
+    d = await data();
+    expect(d.transactions.find((t: { txnId: string }) => t.txnId === txn).note).toBe("mine");
+    await x.run("discardWrite", { writeId: d.sync.items[0].writeId });
+    expect((await data()).transactions.find((t: { txnId: string }) => t.txnId === txn).note).toBe("partner's");
   });
 });
