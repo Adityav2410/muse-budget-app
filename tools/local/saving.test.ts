@@ -255,8 +255,8 @@ describe("changes made outside this screen", () => {
     expect((await drain(h)).failed).toBe(0);
     expect(find(h, "Transactions", "Second Bakery").length).toBe(1);
   });
-  // The Muse chat calls without an identity today. Until the platform vouches
-  // for who is asking, it can neither read nor change a real budget.
+  // The platform presents the owner when the owner's Muse chat acts. A direct
+  // or scheduled call has no identity and can neither read nor change anything.
   test("a call that nobody vouches for is refused", async () => {
     const accountId = (await h.run("getData")).accounts[0].accountId;
     await expect(h.run("addTransaction", { date: "2026-12-12", merchant: "Nobody", amountCents: 700, direction: "spent", accountId, categoryId: "" }, null)).rejects.toThrow(/private/i);

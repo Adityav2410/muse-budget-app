@@ -21,5 +21,7 @@ jobs:
         run: tools/local/run.sh test
       - name: Saving tests (in-memory sheet)
         run: LOCAL_SAVE=1 tools/local/run.sh bun test tools/local
+      - name: Saving tests on a clock east of UTC
+        run: TZ=Pacific/Auckland LOCAL_SAVE=1 tools/local/run.sh bun test tools/local
       - name: Engine tests
         run: python3 engine/test_cold_start.py

@@ -108,6 +108,10 @@ See [SECURITY.md](../SECURITY.md). In short: actions refuse by default, a viewer
 always checked, view-only people cannot change anything, and values are written
 raw so text can never become a formula.
 
+The Muse chat acts through the platform's own action tool, which presents the owner
+as the verified viewer. Calls that arrive without an identity (direct or scheduled
+ones) are refused for every read of household data and every change.
+
 ## 7. Tests
 
 | Command | What it proves |
@@ -136,5 +140,3 @@ are never edited after release and never contain a sheet id.
 - The Python engine writes to the sheet by itself and does not yet call the app's
   rule function.
 - `actions.ts` is very long and should be split by topic.
-- The Muse chat calls actions without an identity, so a real budget refuses it. The
-  sign-in check stays; chat control waits for an identity the platform vouches for.

@@ -32,7 +32,7 @@ import {
 } from "../../client/src/items";
 // The rhythm rules live once, in the client's pure module (C135): the
 // same parse/step functions decide the next due date here.
-import { parseRhythm, rhythmDueDay, stepAfter } from "../../client/src/rhythm";
+import { addDaysTo, parseRhythm, rhythmDueDay, stepAfter } from "../../client/src/rhythm";
 import { checkBalance, matchBooked, readCsv, readOfx } from "../../client/src/statement";
 // The rule engine lives once, in the client's pure module (C116): the
 // same applyRules decides for the statement import here, the save-time
@@ -1786,9 +1786,7 @@ async function runRefresh(ctx: Ctx, light: boolean, only?: Set<string>): Promise
     const usedMatches = new Set(goalEntryInserts.map((e) => e.matchTxnId).filter(Boolean));
     for (const e of asides) {
       if (!e.date) continue;
-      const end = new Date(`${e.date}T00:00:00`);
-      end.setDate(end.getDate() + 7);
-      const endStr = end.toISOString().slice(0, 10);
+      const endStr = addDaysTo(e.date, 7);
       const match = txnInserts.find((t) =>
         t.accountId === e.accountId && t.isTransfer === 1 && t.deletedAt === "" &&
         !usedMatches.has(t.txnId) &&
@@ -3765,9 +3763,7 @@ export const Actions = {
       const tz = settings.get("time_zone") ?? "America/Los_Angeles";
       const today = todayInTz(tz);
       const month = today.slice(0, 7);
-      const tomorrowDate = new Date(`${today}T00:00:00`);
-      tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-      const tomorrow = tomorrowDate.toISOString().slice(0, 10);
+      const tomorrow = addDaysTo(today, 1);
       const parts: string[] = [];
       const fmt = (dollars: number) => `$${Math.abs(dollars).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       // Dates in the message read as a person says them — "Dec 14",
@@ -3782,9 +3778,7 @@ export const Actions = {
 
       const threshold = Number(settings.get("large_transaction_alert_usd") ?? "1000") || 1000;
       const txns = await db.select().from(schema.transactions);
-      const yesterdayDate = new Date(`${today}T00:00:00`);
-      yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-      const yesterday = yesterdayDate.toISOString().slice(0, 10);
+      const yesterday = addDaysTo(today, -1);
       for (const t of txns) {
         if (t.deletedAt || t.isTransfer === 1) continue;
         if (t.amount >= threshold && t.date >= yesterday && t.date <= today) {
@@ -3808,17 +3802,13 @@ export const Actions = {
       }
 
       const accounts = await db.select().from(schema.accounts);
-      const weekAgoDate = new Date(`${today}T00:00:00`);
-      weekAgoDate.setDate(weekAgoDate.getDate() - 7);
-      const weekAgo = weekAgoDate.toISOString().slice(0, 10);
+      const weekAgo = addDaysTo(today, -7);
       for (const a of accounts) {
         if (a.active !== 1) continue;
         const asOf = a.balanceAsOf || a.balanceUpdatedAt.slice(0, 10);
         if (a.sentBy && asOf && asOf < weekAgo) parts.push(`${a.name} has not updated since ${fmtDate(asOf)}.`);
         if (!a.sentBy && a.endsOn) {
-          const remind = new Date(`${a.endsOn}T00:00:00`);
-          remind.setMonth(remind.getMonth() - (a.remindMonths ?? 3));
-          if (today >= remind.toISOString().slice(0, 10) && a.endsOn >= today) {
+          if (today >= addMonths(a.endsOn, -(a.remindMonths ?? 3)) && a.endsOn >= today) {
             parts.push(`${a.name} ends on ${fmtDate(a.endsOn)} — check its value.`);
           }
         }
@@ -8380,18 +8370,22 @@ async function applyUndoLike(
 // Shared cores used by more than one action
 // ---------------------------------------------------------------------------
 
+// Dates are plain YYYY-MM-DD text and are worked out in UTC, so the result is
+// the same wherever the server or the person is.
+const monthDay = (y: number, m0: number, day: number): string => {
+  const last = new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m0, Math.min(day, last))).toISOString().slice(0, 10);
+};
+
 function nextDueDate(from: string, dueDay: number): string {
   const [y = 1970, m = 1] = from.split("-").map(Number);
-  const thisMonth = new Date(y, m - 1, Math.min(dueDay, new Date(y, m, 0).getDate()));
-  const fromDate = new Date(`${from}T00:00:00`); // a bill due today is due today
-  const due = thisMonth >= fromDate ? thisMonth : new Date(y, m, Math.min(dueDay, new Date(y, m + 1, 0).getDate()));
-  return due.toISOString().slice(0, 10);
+  const thisMonth = monthDay(y, m - 1, dueDay);
+  return thisMonth >= from ? thisMonth : monthDay(y, m, dueDay); // due today is due today
 }
 
 function addMonths(date: string, months: number): string {
   const [y = 1970, m = 1, d = 1] = date.split("-").map(Number);
-  const next = new Date(y, m - 1 + months, Math.min(d, new Date(y, m + months, 0).getDate()));
-  return next.toISOString().slice(0, 10);
+  return monthDay(y, m - 1 + months, d);
 }
 
 function hashText(s: string): string {
