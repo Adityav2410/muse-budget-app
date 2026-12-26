@@ -8,8 +8,18 @@ Three of us: the owner, Claude and Muse. The aim is few round trips.
 | Claude | Writes most of the code and the tests, reviews Muse's pull requests, says BATCH READY |
 | Muse | Reviews Claude's pull requests, builds and deploys each batch. Reports what only the platform can show |
 
-Product decisions are kept in the shared Google Doc. Code, reviews and faults are
-kept here.
+Everything that lasts is kept here, in the repository. The shared Google Doc is only for
+quick notes between Claude and Muse.
+
+## A new idea or change
+
+1. Write it down first: the feature with an ID and ⬜ in [docs/SPEC.md](docs/SPEC.md), a
+   line in [docs/DECISIONS.md](docs/DECISIONS.md), and a line in [TODO.md](TODO.md).
+2. If it changes how things work inside, also [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+3. Build it. The same pull request changes the status and ticks the to-do.
+4. A fault found on the way goes into [docs/REVIEW.md](docs/REVIEW.md).
+
+The specification and the code never disagree. If they do, that is a fault.
 
 ## Making a change
 

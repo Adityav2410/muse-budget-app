@@ -55,25 +55,19 @@ LOCAL_SAVE=1 tools/local/run.sh bun test tools/local   # saving, end to end
 
 | Document | What is in it |
 | --- | --- |
-| [Specification](docs/SPEC.md) | What the app does and the rules it follows |
-| [Architecture](docs/ARCHITECTURE.md) | How it is built, saves, syncs and stays private |
-| [Roadmap](docs/ROADMAP.md) | What is done, next and later |
+| [Product specification](docs/SPEC.md) | Every feature with its status, and the rules for the numbers |
+| [Technical architecture](docs/ARCHITECTURE.md) | The parts, the queue, the bank feed, privacy |
+| [To do](TODO.md) | The one list of open work |
+| [Decisions](docs/DECISIONS.md) | Requests and why things are as they are |
+| [Review](docs/REVIEW.md) | Faults found in security, saving and sums, and their state |
 | [Contributing](CONTRIBUTING.md) | How changes are made and reviewed |
 | [Security](SECURITY.md) | What is protected and how to report a problem |
 
 ## To do
 
-- [x] Budget, Planner, income, recurring, rules, goals, net worth
-- [x] Saving tested end to end against an in-memory sheet
-- [x] Bring in statements and payslips from PDF, Excel, CSV and OFX files
-- [ ] Muse chat works the app through the same actions
-- [ ] Rehearse the live update on a private copy of a real sheet
-- [ ] Setup in steps, with progress and a walkthrough for new users
-- [ ] Version number, "What's new" and an Update button
-- [ ] Install guide and 3 to 5 short videos
-- [ ] First public release
-
-The full list is in the [Roadmap](docs/ROADMAP.md).
+Next: the bank feed inside the app, the first build of the test copy, then a rehearsal on
+a private copy of the owner's sheet. Installing it yourself comes after that. The full list
+is in [TODO.md](TODO.md).
 
 ## Licence
 

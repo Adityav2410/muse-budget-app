@@ -1,8 +1,10 @@
 # For Claude and other coding agents
 
-Read `CONTRIBUTING.md` and `docs/ARCHITECTURE.md` first; `docs/SPEC.md` has the
-rules for the numbers.
+Read `CONTRIBUTING.md`, `docs/SPEC.md` and `docs/ARCHITECTURE.md` first. Open work is in
+`TODO.md`.
 
+- What the owner asks for in a chat goes into `docs/SPEC.md`, `docs/DECISIONS.md` and
+  `TODO.md` before it is built, in the same pull request at the latest.
 - Check with `tools/local/run.sh all`, then
   `LOCAL_SAVE=1 tools/local/run.sh bun test tools/local`, then
   `python3 tools/check_private.py`.
