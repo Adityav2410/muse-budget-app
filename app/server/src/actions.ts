@@ -947,6 +947,18 @@ async function drainQueue(ctx: Ctx): Promise<{ drained: number; failed: number }
   return { drained, failed };
 }
 
+/** Moves when an action is logged, a change is queued, saved or fails, or the
+ *  data is read again from the sheet. */
+async function changeMarkOf(db: Db): Promise<string> {
+  const [log] = await db.select({ n: sql<number>`coalesce(max(${schema.actionLog.id}), 0)`, undone: sql<number>`count(nullif(${schema.actionLog.undoneBy}, ''))` }).from(schema.actionLog);
+  const [q] = await db.select({
+    n: sql<number>`count(*)`, last: sql<number>`coalesce(max(${schema.pendingWrites.id}), 0)`,
+    failed: sql<number>`coalesce(sum(${schema.pendingWrites.status} = 'failed'), 0)`,
+  }).from(schema.pendingWrites);
+  const [meta] = await db.select({ at: schema.snapshotMeta.savedAt }).from(schema.snapshotMeta).where(eq(schema.snapshotMeta.id, 1));
+  return [log?.n ?? 0, log?.undone ?? 0, q?.n ?? 0, q?.last ?? 0, q?.failed ?? 0, meta?.at?.getTime() ?? 0].join(".");
+}
+
 async function syncStatus(ctx: Ctx) {
   const db = ctx.db<typeof schema>();
   const rows = await db.select().from(schema.pendingWrites).orderBy(asc(schema.pendingWrites.id));
@@ -3466,9 +3478,14 @@ async function createAndConnectWorkbook(ctx: Ctx, name: string, answers?: Starte
   // Headers (and the SETTINGS starter rows) in batched RAW writes. A tab
   // that already holds its header row is left exactly as it is, so a retry
   // never overwrites data.
+  // Only tabs that were there before can hold anything, and they are read in
+  // one call: one read for each of the 30-odd tabs made setup take longer than
+  // a chat call may last.
+  const logicalOf = (title: string): string => logicalTab(title) ?? title;
+  const before = await batchRead(ctx, workbookId, tabs.filter((t) => existing.has(t.title)).map((t) => logicalOf(t.title)));
   const writes: { range: string; values: CellValue[][] }[] = [];
   for (const tab of tabs) {
-    const current = await readTabLive(ctx, { ledgerId: workbookId, planId: workbookId }, "ledger", tab.title === "Transactions" ? "TRANSACTIONS" : tab.title).catch(() => [] as string[][]);
+    const current = before.get(logicalOf(tab.title)) ?? [];
     const firstCell = (current[0]?.[0] ?? "").trim();
     const expectedFirst = String(tab.rows[0]?.[0] ?? "");
     if (firstCell === expectedFirst && current.length >= tab.rows.length) continue;
@@ -3499,6 +3516,8 @@ const okResponse = z.object({ ok: z.literal(true) });
 const syncSchema = z.object({
   pending: z.number(),
   failed: z.number(),
+  /** See changeMark: what the data was when it was read. */
+  mark: z.string().optional(),
   items: z.array(
     z.object({
       writeId: z.string(),
@@ -3649,6 +3668,17 @@ export const Actions = {
       assertNotDemo();
       requireViewerOrAgent(ctx);
       return runRefresh(ctx, true);
+    },
+  }),
+
+  changeMark: defineAction({
+    description: "A short mark that is different after any change saved through this app: by a person, their partner or the Muse chat. The open app asks every two seconds and re-reads its data only when the mark moved. It reads this app's own database, never the sheet, and carries no household data.",
+    request: z.object({}),
+    response: z.object({ mark: z.string() }),
+    async handler(ctx) {
+      if (DEMO_MODE) return { mark: "demo" };
+      requireViewerOrAgent(ctx);
+      return { mark: await changeMarkOf(ctx.db<typeof schema>()) };
     },
   }),
 
@@ -4175,6 +4205,8 @@ export const Actions = {
       if (DEMO_MODE) return buildDemoData(args.household ?? "us");
       requireViewer(ctx);
       const db = ctx.db<typeof schema>();
+      // Taken before anything is read, so a change made meanwhile is noticed.
+      const mark = await changeMarkOf(db);
       const dep = await deployment(ctx);
       const [meta] = await db.select().from(schema.snapshotMeta).where(eq(schema.snapshotMeta.id, 1));
       const settings = await settingsMap(db);
@@ -4356,7 +4388,7 @@ export const Actions = {
           rhythm: i.rhythm,
         })),
         planYears,
-        sync: await syncStatus(ctx),
+        sync: { ...(await syncStatus(ctx)), mark },
       };
     },
   }),

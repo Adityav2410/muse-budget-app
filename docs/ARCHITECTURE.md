@@ -77,6 +77,11 @@ draws anything still waiting on top, so nothing disappears from the screen.
 
 **Undo** is a new change that puts the old values back, through the same path.
 
+A change made elsewhere through the app shows within about two seconds: the open
+page asks for a short mark (`changeMark`, from the app's own database, never the
+sheet) and reads its data again when the mark moved. It asks less often after two
+quiet minutes and not at all while hidden.
+
 ## 4. Two people
 
 Each app copy and the bank engine write only their own rows in Sync. A copy looks
@@ -125,8 +130,11 @@ are never edited after release and never contain a sheet id.
 ## 9. Known limits
 
 - An app cannot open the Muse chat, fill in text there or hand it a file.
-- A chat call has about 30 seconds, less than creating a new sheet can take.
+- A chat call has about 30 seconds. Setup makes fewer than 12 Google calls to stay
+  under it; the real time still has to be measured on Muse.
 - Google allows a limited number of calls a minute, so changes are sent together.
 - The Python engine writes to the sheet by itself and does not yet call the app's
   rule function.
 - `actions.ts` is very long and should be split by topic.
+- The Muse chat calls actions without an identity, so a real budget refuses it. The
+  sign-in check stays; chat control waits for an identity the platform vouches for.
