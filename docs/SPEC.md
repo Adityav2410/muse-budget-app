@@ -128,14 +128,22 @@ history follow the hidden id, not the name.
   person's change on screen and asks.
 - If Google cannot be reached, changes wait and nothing is lost.
 
-## 8. Bringing files in (planned, C144)
+## 8. Bringing files in
 
-- CSV, Excel, OFX/QFX and PDFs with printed text are read in the browser. The
-  file is not sent anywhere and is not kept.
-- Scans and photos are read by the Muse chat, which only proposes rows.
-- Opening balance plus and minus the rows must equal the closing balance. If it
-  does not, the app shows the difference and saves nothing by itself.
-- One review step, one Undo. A purchase that is already there is not doubled.
+- Statements: CSV, Excel (.xlsx), OFX/QFX and PDF with printed text. Several at
+  once, dropped on the page or chosen. Files are read on the device and not kept.
+- Every way in ends in the same check: opening balance, plus and minus every row,
+  is the closing balance. Rows left out as doubles count in that sum. If it does
+  not add up, the difference is shown and nothing is saved without a clear yes.
+- The statement's own balances decide which way the signs go. Without them the
+  account's remembered choice is used and can be turned around.
+- A row already here (same amount, within three days, a like name) is left out.
+  One booked purchase answers for one row only.
+- "Use only the closing balance" sets the account's value and adds no purchases.
+- One Undo takes a whole import back; the same file can then come in again.
+- A locked PDF asks for its password each time. A scan or photo goes to the Muse
+  chat, which sends the rows and both balances to `previewImport` for the same check.
+- A payslip PDF gives this paycheck's amounts, never the year so far.
 
 ## 9. Muse chat (planned, C137)
 

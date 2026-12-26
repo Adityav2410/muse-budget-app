@@ -65,7 +65,7 @@ LOCAL_SAVE=1 tools/local/run.sh bun test tools/local   # saving, end to end
 
 - [x] Budget, Planner, income, recurring, rules, goals, net worth
 - [x] Saving tested end to end against an in-memory sheet
-- [ ] Bring in statements and payslips from PDF and Excel files
+- [x] Bring in statements and payslips from PDF, Excel, CSV and OFX files
 - [ ] Muse chat works the app through the same actions
 - [ ] Rehearse the live update on a private copy of a real sheet
 - [ ] Setup in steps, with progress and a walkthrough for new users

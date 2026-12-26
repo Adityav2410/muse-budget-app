@@ -33,6 +33,7 @@ import {
 // The rhythm rules live once, in the client's pure module (C135): the
 // same parse/step functions decide the next due date here.
 import { parseRhythm, rhythmDueDay, stepAfter } from "../../client/src/rhythm";
+import { checkBalance, matchBooked, readCsv, readOfx } from "../../client/src/statement";
 // The rule engine lives once, in the client's pure module (C116): the
 // same applyRules decides for the statement import here, the save-time
 // preview, Review and "Why this category?" — the preview is the truth.
@@ -6083,11 +6084,14 @@ export const Actions = {
   }),
 
   previewImport: defineAction({
-    description: "Reads a statement file's text (CSV) for one account and shows how its rows would land: dates worked out inside the statement's period, Debit/Credit columns read the right way round, rows that match a bank-fed purchase marked as already here, identical purchases kept separate. A PDF whose signs cannot be read clearly is refused with a plain message and nothing is imported.",
+    description: "Shows how a statement's rows would land in one account, and saves nothing. Send the file's text (CSV or OFX), or send the rows already read from any other file (a PDF, a scan, a photo) together with the opening and closing balance printed on it. The answer marks rows that are already here and says whether the balances add up. Amounts are money out positive, money in negative.",
     request: z.object({
       accountId: z.string().min(1),
       fileName: z.string().min(1).max(200),
-      text: z.string().max(2_000_000),
+      text: z.string().max(2_000_000).default(""),
+      rows: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), description: z.string().min(1).max(200), amountCents: cents })).max(2000).optional(),
+      openingBalanceCents: cents.nullable().default(null),
+      closingBalanceCents: cents.nullable().default(null),
       flipSigns: z.boolean().default(false),
     }),
     response: z.object({
@@ -6099,48 +6103,35 @@ export const Actions = {
       duplicateCount: z.number(),
       singleAmountColumn: z.boolean(),
       accountType: z.string(),
+      balanceCheck: z.enum(["match", "off", "none"]),
+      offByCents: z.number(),
     }),
     async handler(ctx, args) {
       requireWriter(ctx);
       const db = ctx.db<typeof schema>();
-      if (args.fileName.toLowerCase().endsWith(".pdf")) {
-        throw new Error("That statement could not be read clearly, so nothing was imported. The CSV export from your bank reads exactly — try that instead.");
-      }
       const [account] = await db.select().from(schema.accounts).where(eq(schema.accounts.accountId, args.accountId));
       if (!account) throw new Error("That account is no longer in the books.");
       const today = todayInTz(await tzOf(db));
-      const parsed = parseStatementCsv(args.text, today);
-      if (parsed.rows.length === 0) {
-        throw new Error("No purchases could be read from that file. Check it is the statement CSV, and try again.");
-      }
+      const isCard = (account.acctType ?? "").toLowerCase().includes("credit");
+      const opt = { today, isCard, dayFirst: account.country !== "" && !/^(us|usa|united states)$/i.test(account.country) };
+      const read = args.rows ? null : /<OFX>/i.test(args.text) ? readOfx(args.text, opt) : readCsv(args.text, opt);
+      const list = args.rows ?? read!.rows.map((r) => ({ ...r, amountCents: args.flipSigns && read!.signsOpen ? -r.amountCents : r.amountCents }));
+      if (list.length === 0) throw new Error("No purchases could be read from that file. Check it is the bank's statement, and try again.");
       const existing = await db.select().from(schema.transactions).where(eq(schema.transactions.accountId, args.accountId));
-      const live = existing.filter((t) => !t.deletedAt);
-      const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-      const rows = parsed.rows.map((r, index) => {
-        const amount = args.flipSigns && parsed.singleAmountColumn ? -r.amountCents : r.amountCents;
-        const dup = live.find((t) => {
-          if (Math.abs(Math.round(t.amount * 100) - amount) > 0) return false;
-          const days = Math.abs(Math.round((Date.parse(t.date) - Date.parse(r.date)) / 86_400_000));
-          if (days > 3) return false;
-          const a = norm(t.merchant);
-          const b = norm(r.description);
-          return a !== "" && b !== "" && (a.includes(b.slice(0, 12)) || b.includes(a.slice(0, 12)) || a === b);
-        });
-        return {
-          index,
-          date: r.date,
-          description: r.description,
-          amountCents: amount,
-          duplicate: dup != null,
-          duplicateTxnId: dup?.txnId ?? "",
-        };
-      });
+      const booked = matchBooked(list, existing.filter((t) => !t.deletedAt && t.isSplitChild !== 1)
+        .map((t) => ({ txnId: t.txnId, date: t.date, amountCents: Math.round(t.amount * 100), text: `${t.merchant}\n${t.description}` })));
+      const check = checkBalance(list, args.openingBalanceCents ?? read?.openingCents ?? null, args.closingBalanceCents ?? read?.closingCents ?? null, isCard);
+      const rows = list.map((r, index) => ({
+        index, date: r.date, description: r.description, amountCents: r.amountCents,
+        duplicate: booked[index] !== "", duplicateTxnId: booked[index]!,
+      }));
       return {
         rows,
         newCount: rows.filter((r) => !r.duplicate).length,
         duplicateCount: rows.filter((r) => r.duplicate).length,
-        singleAmountColumn: parsed.singleAmountColumn,
+        singleAmountColumn: read?.signsOpen ?? false,
         accountType: account.acctType,
+        balanceCheck: check.result, offByCents: check.offCents,
       };
     },
   }),
@@ -6312,16 +6303,12 @@ export const Actions = {
       // anything is saved. Money out is positive in the ledger, so a bank
       // account's balance falls by the rows' total; a card's owed balance
       // rises by it.
-      const rowsTotalCents = chosen.reduce((s, r) => s + r.amountCents, 0);
+      // Every row counts here, also the ones left out because the bank feed
+      // already brought them: they are on the statement all the same.
       const isCard = (account.acctType ?? "").toLowerCase().includes("credit");
-      const computedClosingCents = args.openingBalanceCents != null
-        ? args.openingBalanceCents + (isCard ? rowsTotalCents : -rowsTotalCents)
-        : null;
-      const tieStatus = computedClosingCents != null && args.closingBalanceCents != null
-        ? (computedClosingCents === args.closingBalanceCents
-          ? "tie"
-          : `off by ${((args.closingBalanceCents - computedClosingCents) / 100).toFixed(2)}`)
-        : "";
+      const tie = checkBalance(args.rows, args.openingBalanceCents, args.closingBalanceCents, isCard);
+      const computedClosingCents = tie.computedCents;
+      const tieStatus = tie.result === "none" ? "" : tie.result === "match" ? "tie" : `off by ${(tie.offCents / 100).toFixed(2)}`;
       const impHeaders = await tabHeaders(ctx, dep, "ledger", "STATEMENT_IMPORTS");
       ops.push({
         kind: "append", wb: "ledger", range: "STATEMENT_IMPORTS",
@@ -8386,97 +8373,6 @@ function hashText(s: string): string {
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
-}
-
-/** CSV statement parsing (S6/C6/N1): Debit is money out, Credit is money
- *  in; a single Amount column keeps the bank's sign and the preview asks.
- *  Dates without a year take the most recent past reading. */
-function parseStatementCsv(
-  text: string,
-  today: string,
-): { rows: { date: string; description: string; amountCents: number }[]; singleAmountColumn: boolean } {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim() !== "");
-  const splitLine = (line: string): string[] => {
-    const out: string[] = [];
-    let cur = "";
-    let quoted = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i]!;
-      if (quoted) {
-        if (ch === '"' && line[i + 1] === '"') {
-          cur += '"';
-          i++;
-        } else if (ch === '"') quoted = false;
-        else cur += ch;
-      } else if (ch === '"') quoted = true;
-      else if (ch === "," || ch === "\t" || ch === ";") {
-        out.push(cur.trim());
-        cur = "";
-      } else cur += ch;
-    }
-    out.push(cur.trim());
-    return out;
-  };
-  let headerIdx = -1;
-  let cols = { date: -1, desc: -1, amount: -1, debit: -1, credit: -1 };
-  for (let i = 0; i < Math.min(lines.length, 8); i++) {
-    const cells = splitLine(lines[i]!).map((c) => c.toLowerCase());
-    const date = cells.findIndex((c) => /date/.test(c));
-    const amount = cells.findIndex((c) => /^amount/.test(c) || c === "amount ($)");
-    const debit = cells.findIndex((c) => /debit|withdrawal|money out/.test(c));
-    const credit = cells.findIndex((c) => /credit|deposit|money in/.test(c));
-    // Banks head date columns "Transaction Date" and type columns "Details",
-    // so look for the clearest names first and never use a date column.
-    const desc = [/^description|description$/, /payee|merchant|name/, /memo|narrative/, /details|transaction/]
-      .map((re) => cells.findIndex((c) => re.test(c) && !/date|type|id|number/.test(c)))
-      .find((i) => i >= 0) ?? -1;
-    if (date >= 0 && (amount >= 0 || (debit >= 0 && credit >= 0))) {
-      headerIdx = i;
-      cols = { date, desc, amount, debit, credit };
-      break;
-    }
-  }
-  if (headerIdx < 0) return { rows: [], singleAmountColumn: true };
-  const parseDate = (raw: string): string | null => {
-    const t = raw.trim();
-    const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
-    if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-    const mdy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/.exec(t);
-    if (mdy) {
-      const year = mdy[3]!.length === 2 ? 2000 + Number(mdy[3]) : Number(mdy[3]);
-      return `${year}-${mdy[1]!.padStart(2, "0")}-${mdy[2]!.padStart(2, "0")}`;
-    }
-    const md = /^(\d{1,2})[/-](\d{1,2})$/.exec(t);
-    if (md) {
-      const thisYear = Number(today.slice(0, 4));
-      let candidate = `${thisYear}-${md[1]!.padStart(2, "0")}-${md[2]!.padStart(2, "0")}`;
-      if (candidate > today) candidate = `${thisYear - 1}-${md[1]!.padStart(2, "0")}-${md[2]!.padStart(2, "0")}`;
-      return candidate;
-    }
-    const named = Date.parse(t);
-    if (Number.isFinite(named)) return new Date(named).toISOString().slice(0, 10);
-    return null;
-  };
-  const rows: { date: string; description: string; amountCents: number }[] = [];
-  for (let i = headerIdx + 1; i < lines.length; i++) {
-    const cells = splitLine(lines[i]!);
-    const date = parseDate(cells[cols.date] ?? "");
-    if (!date) continue;
-    const description = (cols.desc >= 0 ? cells[cols.desc] ?? "" : cells.find((c) => /[a-z]/i.test(c)) ?? "").slice(0, 200);
-    let amountCents: number | null = null;
-    if (cols.debit >= 0 && cols.credit >= 0) {
-      const debit = num(cells[cols.debit] ?? "");
-      const credit = num(cells[cols.credit] ?? "");
-      if (debit != null && debit !== 0) amountCents = Math.round(Math.abs(debit) * 100);
-      else if (credit != null && credit !== 0) amountCents = -Math.round(Math.abs(credit) * 100);
-    } else if (cols.amount >= 0) {
-      const v = num(cells[cols.amount] ?? "");
-      if (v != null && v !== 0) amountCents = Math.round(v * 100);
-    }
-    if (amountCents == null || description === "") continue;
-    rows.push({ date, description, amountCents });
-  }
-  return { rows, singleAmountColumn: cols.amount >= 0 };
 }
 
 /** What a rollover category has left at the end of `month`: opening at its

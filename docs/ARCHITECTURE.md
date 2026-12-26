@@ -92,6 +92,11 @@ never worked out in a screen file. Money is whole cents between client and serve
 Country rules are data files in `client/src/countries`. A new country is a new
 file, not a change to the screens.
 
+Statement files are opened by `app/client/src/statement.ts`, used by the page and
+by the server alike. PDFs are read with `unpdf` (Mozilla's PDF.js) and workbooks
+with `fflate`, both loaded only when a file needs them if the build splits its
+output. Without splitting they add about 440 KB (compressed) to the first load.
+
 ## 6. Privacy and access
 
 See [SECURITY.md](../SECURITY.md). In short: actions refuse by default, a viewer is
