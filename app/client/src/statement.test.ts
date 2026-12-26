@@ -2,8 +2,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkBalance, csvCells, matchBooked, payslipText, readAmount, readStatementFile, type ReadOptions } from "./statement";
+import { pdfWords } from "../../server/src/pdf";
+import { checkBalance, csvCells, matchBooked, payslipText as payslipWith, readAmount, readStatementFile as readWith, type ReadOptions } from "./statement";
 
+const readStatementFile = (bytes: Uint8Array, opt: ReadOptions) => readWith(bytes, opt, pdfWords);
+const payslipText = (bytes: Uint8Array) => payslipWith(bytes, pdfWords);
 const dir = process.env.LOCAL_APP_DIR ? join(process.env.LOCAL_APP_DIR, "tools/local/fixtures") : join(import.meta.dir, "../../../tools/local/fixtures");
 const file = (name: string): Uint8Array => new Uint8Array(readFileSync(join(dir, name)));
 const text = (s: string): Uint8Array => new TextEncoder().encode(s);

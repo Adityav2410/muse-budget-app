@@ -131,7 +131,8 @@ history follow the hidden id, not the name.
 ## 8. Bringing files in
 
 - Statements: CSV, Excel (.xlsx), OFX/QFX and PDF with printed text. Several at
-  once, dropped on the page or chosen. Files are read on the device and not kept.
+  once, dropped on the page or chosen. CSV, Excel and OFX are read in the page, a PDF by the
+  app's own server. The file is never kept.
 - Every way in ends in the same check: opening balance, plus and minus every row,
   is the closing balance. Rows left out as doubles count in that sum. If it does
   not add up, the difference is shown and nothing is saved without a clear yes.

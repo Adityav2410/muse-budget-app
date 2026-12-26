@@ -1,6 +1,6 @@
 // Bring in a statement: choose or drop files, see what was read, check it
-// against the balances printed on it, then bring it in. The file is read on
-// this device; only its rows, dates and balances ever leave the page.
+// against the balances printed on it, then bring it in. The file is not
+// kept anywhere; only its rows, dates and balances are saved.
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, X } from "lucide-react";
@@ -8,7 +8,7 @@ import { PageHeader } from "../design";
 import { useAct, useData } from "../data";
 import { useNav } from "../nav";
 import { AmountField, Button, Section, parseAmountInput, useToast } from "../ui";
-import { FileDrop } from "../file-drop";
+import { FileDrop, readPdf } from "../file-drop";
 import { formatMoneyCcy } from "../money";
 import { shortDate } from "../say";
 import { api } from "../api";
@@ -63,7 +63,7 @@ export function ImportPage() {
       <PageHeader onBack={nav.back}>Bring in a statement</PageHeader>
       <div className="mt-4">
         <FileDrop label="Drop your statements here, or choose files" accept={ACCEPT} multiple
-          hint="PDF, Excel, CSV, OFX or QFX, up to 15 MB each. Files are read on this device and not kept."
+          hint="PDF, Excel, CSV, OFX or QFX, up to 8 MB each. Files are never kept."
           onFiles={add} onError={setError} />
       </div>
       {error && <p role="alert" className="t-body mt-3 text-error">{error}</p>}
@@ -144,7 +144,7 @@ function FileCard({ pending, onAccount, onRemove, onUndo }: {
     setDone(null);
     void (async () => {
       try {
-        const got = await readStatementFile(new Uint8Array(await file.arrayBuffer()), { today: data.today, isCard, dayFirst, password: tried || undefined });
+        const got = await readStatementFile(new Uint8Array(await file.arrayBuffer()), { today: data.today, isCard, dayFirst, password: tried || undefined }, readPdf);
         if (stop) return;
         const flip = got.signsOpen && account.flipSigns;
         const list = got.rows.map((r) => (flip ? { ...r, amountCents: -r.amountCents } : r));
@@ -235,7 +235,7 @@ function FileCard({ pending, onAccount, onRemove, onUndo }: {
             <input type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} className="t-body min-h-11 rounded-control border border-outline bg-surface px-3 text-on-surface" />
           </label>
           <Button look="main" type="submit" disabled={!password}>Open it</Button>
-          <p className="t-body-sm w-full text-on-surface-muted">Used once on this device. It is never saved.</p>
+          <p className="t-body-sm w-full text-on-surface-muted">Used once to open the file. It is never saved.</p>
         </form>
       )}
       {account && read && !busy && !done && problem && <p role="alert" className="t-body rounded-control bg-warning-container px-3 py-2 text-on-warning-container">{problem}</p>}
