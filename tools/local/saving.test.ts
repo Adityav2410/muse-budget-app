@@ -263,3 +263,76 @@ describe("changes made outside this screen", () => {
     await expect(h.run("previewImport", { accountId, fileName: "a.csv", text: "x" }, null)).rejects.toThrow(/private/i);
   });
 });
+
+describe("rules on purchases the bank sync brings", () => {
+  // What the Python engine does: append rows by header name, then move its own
+  // line in the Sync tab.
+  const day = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  let version = 0;
+  const put = (name: string, rows: Record<string, string | number>[]) => {
+    const t = tab(h, name);
+    const heads = t[0]!.map(String);
+    for (const r of rows) t.push(heads.map((k) => r[k] ?? ""));
+  };
+  const bankBrings = async (rows: Record<string, string | number>[]) => {
+    put("Transactions", rows.map((r) => ({ date: day, source: "plaid", category: "Uncategorized", category_source: "none", needs_review: "uncategorized", reviewed: "No", is_split_child: "No", exclude_from_reports: "Yes", ...r })));
+    put("REVIEW_QUEUE", rows.map((r) => ({ item_id: `RQ-${r.txn_id}`, created_at: day, txn_id: r.txn_id!, date: day, merchant: r.merchant_clean!, amount: r.amount!, issue: "uncategorized", status: "open" })));
+    version++;
+    const sync = tab(h, "Sync");
+    const line = sync.find((r) => r[0] === "made-up-bank");
+    if (line) line[2] = version; else for (const name of ["Transactions", "REVIEW_QUEUE"]) sync.push(["made-up-bank", name, version, "", ""]);
+    for (const r of sync) if (r[0] === "made-up-bank") r[2] = version;
+    await h.run("checkChanges");
+    expect((await drain(h)).failed).toBe(0);
+  };
+  const txn = async (id: string) => (await h.run("getData")).transactions.find((t: { txnId: string }) => t.txnId === id);
+  let bakery = ""; let accountId = "";
+
+  test("a rule made in the builder files a new purchase, closes its question, and one Undo takes it back", async () => {
+    const d = await h.run("getData");
+    bakery = d.categories.find((c: { name: string }) => c.name === "Bakery").categoryId;
+    accountId = d.accounts.find((a: { name: string }) => a.name === "Everyday card").accountId;
+    await h.run("saveRuleV2", {
+      name: "Small bread", conditionsJson: JSON.stringify({ combine: "all", startsOn: "", endsOn: "", conditions: [{ kind: "merchant", op: "contains", values: ["bread"] }, { kind: "amount", op: "lt", cents: 2000, cents2: 0, pct: 0 }] }),
+      actionsJson: JSON.stringify([{ kind: "category", categoryId: bakery }, { kind: "labels", labels: ["treat"] }]),
+    });
+    await drain(h);
+    await bankBrings([
+      { txn_id: "pl_bread1", account_id: accountId, merchant_clean: "Bread House", description_raw: "BREAD HOUSE 12", amount: 6.5 },
+      { txn_id: "pl_bread2", account_id: accountId, merchant_clean: "Bread Machine Store", description_raw: "BREAD MACHINE", amount: 150 },
+    ]);
+    const small = await txn("pl_bread1");
+    expect([small.category, small.categorySource, small.tags, small.needsReview]).toEqual(["Bakery", "rule", "treat", false]);
+    expect((await txn("pl_bread2")).category).toBe("Uncategorized");
+    expect(find(h, "Transactions", "pl_bread1")[0]!.includes("Bakery")).toBe(true);
+    const open = (await h.run("getData")).reviewItems.filter((r: { status: string }) => r.status === "open").map((r: { txnId: string }) => r.txnId);
+    expect([open.includes("pl_bread1"), open.includes("pl_bread2")]).toEqual([false, true]);
+    const log = (await h.run("getData")).actionLog?.find((a: { summary: string }) => /Rules filed 1 new purchase/.test(a.summary))
+      ?? h.sqlite.query("select action_id as actionId from action_log where summary like 'Rules filed 1 new%'").get();
+    await h.run("undo", { actionId: log.actionId });
+    expect((await drain(h)).failed).toBe(0);
+    expect((await txn("pl_bread1")).category).toBe("Uncategorized");
+  });
+  test("a change made by hand is never filed again by the next sync", async () => {
+    await bankBrings([{ txn_id: "pl_other", account_id: accountId, merchant_clean: "Hardware", description_raw: "HARDWARE", amount: 12 }]);
+    expect((await txn("pl_bread1")).category).toBe("Uncategorized");
+  });
+  test("a split is made once, also when another copy of the app files the same purchase", async () => {
+    await h.run("saveRuleV2", {
+      name: "Market split", conditionsJson: JSON.stringify({ combine: "all", startsOn: "", endsOn: "", conditions: [{ kind: "merchant", op: "is", values: ["Big Market"] }] }),
+      actionsJson: JSON.stringify([{ kind: "split_pct", parts: [{ categoryId: bakery, pct: 40 }, { categoryId: (await h.run("getData")).categories.find((c: { name: string; categoryId: string }) => c.categoryId && c.name !== "Bakery" && c.name !== "Uncategorized").categoryId, pct: 60 }] }]),
+    });
+    await drain(h);
+    // The other copy got there first with the first part.
+    const heads = tab(h, "Transactions")[0]!.map(String);
+    tab(h, "Transactions").push(heads.map((k) => ({ txn_id: "TX_pl_market_1", date: day, amount: 4, category: "Bakery", is_split_child: "Yes", split_parent_id: "pl_market", source: "split" } as Record<string, string | number>)[k] ?? ""));
+    await bankBrings([{ txn_id: "pl_market", account_id: accountId, merchant_clean: "Big Market", description_raw: "BIG MARKET", amount: 10 }]);
+    expect(find(h, "Transactions", "TX_pl_market_1").length).toBe(1);
+  });
+  test("two sides of a transfer stay a transfer when only an old-format rule matches", async () => {
+    await h.run("saveRule", { id: "", name: "Old", matchType: "statement_contains", matchValue: "online move", actionCategory: "Bakery", active: true });
+    await drain(h);
+    await bankBrings([{ txn_id: "pl_move", account_id: accountId, merchant_clean: "Move", description_raw: "ONLINE MOVE", amount: 50, category: "Transfer", category_source: "transfer_pair", transfer_pair_id: "TP-1", needs_review: "" }]);
+    expect((await txn("pl_move")).category).toBe("Transfer");
+  });
+});

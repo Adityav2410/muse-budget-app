@@ -102,6 +102,12 @@ by the server alike. PDFs are read with `unpdf` (Mozilla's PDF.js) and workbooks
 with `fflate`, both loaded only when a file needs them if the build splits its
 output. Without splitting they add about 440 KB (compressed) to the first load.
 
+**Rules on new purchases.** When a refresh or a change check brings bank purchases that
+were not here before, the app runs `applyRules` over them and queues the result as one
+action with one Undo. Purchases older than 45 days, connecting another sheet and the first
+load are left alone. Ids of split parts follow from the purchase, so two copies of the app
+can't split it twice.
+
 ## 6. Privacy and access
 
 See [SECURITY.md](../SECURITY.md). In short: actions refuse by default, a viewer is
@@ -137,6 +143,6 @@ are never edited after release and never contain a sheet id.
 - A chat call has about 30 seconds. Setup makes fewer than 12 Google calls to stay
   under it; the real time still has to be measured on Muse.
 - Google allows a limited number of calls a minute, so changes are sent together.
-- The Python engine writes to the sheet by itself and does not yet call the app's
-  rule function.
+- The Python engine categorizes first, with the old rule format and the shops it has
+  learned. The app then runs its own rules over the new purchases.
 - `actions.ts` is very long and should be split by topic.
