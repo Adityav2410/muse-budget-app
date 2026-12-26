@@ -5,8 +5,8 @@ Three of us: the owner, Claude and Muse. The aim is few round trips.
 | Who | Does |
 | --- | --- |
 | Owner | Ideas and decisions. The only one who allows a change to the live app or live sheet |
-| Claude | Writes most of the code and the tests, in pull requests |
-| Muse | Checks each batch, builds and deploys. Reports what only the platform can show |
+| Claude | Writes most of the code and the tests, reviews Muse's pull requests, says BATCH READY |
+| Muse | Reviews Claude's pull requests, builds and deploys each batch. Reports what only the platform can show |
 
 Product decisions are kept in the shared Google Doc. Code, reviews and faults are
 kept here.
@@ -17,8 +17,22 @@ kept here.
 2. Run `tools/local/run.sh all`, the saving tests and `python3 tools/check_private.py`.
 3. Open a pull request: what changed, why, the test numbers, and what was not
    checked. A change to a total says the old and the new one and why.
-4. Nothing is pushed or merged straight to `main`, by either of us. Every change is a
-   pull request. Claude reviews Muse's pull requests.
+4. Nothing is pushed straight to `main`. Muse approves Claude's pull requests, Claude
+   approves Muse's.
+
+## Reviews in minutes
+
+- **Ask:** an open pull request with the label `needs-muse` or `needs-claude`.
+- **Notice:** each looks for its own label about once a minute while work is going on,
+  with a plain request that uses no AI, and wakes only when there is one.
+- **Look at:** wrong money sums, lost or doubled data, privacy and sign-in, and what the
+  platform can't run. Not style. The checks cover the rest. Aim for two minutes.
+- **Answer:** one comment. Its first line is `APPROVED by Muse <full commit>` (or
+  `by Claude`), or `CHANGES by Muse` with a short list of what must change.
+- **Merge:** happens by itself on approval, once the checks have passed
+  (`.github/workflows/merge-when-approved.yml`). A new commit needs a new approval.
+- **Don't wait:** the author starts the next branch at once, on top of this one if needed.
+- Small remarks don't hold up an approval; they go into the next pull request.
 
 Work does not need to be perfect in every step, but `main` always passes its tests.
 

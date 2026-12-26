@@ -1,0 +1,52 @@
+# Merges a pull request the moment the other reviewer approves it, so nobody
+# waits for a second round trip. Claude and Muse both write as the repository's
+# owner, and GitHub doesn't let an account approve its own pull request, so the
+# approval is a comment that names the exact commit:
+#
+#   APPROVED by Muse 0123456789abcdef0123456789abcdef01234567
+#
+# A claude/ branch needs Muse, a muse/ branch needs Claude. A later commit needs a
+# new approval. The checks must have passed. Merging never deploys anything.
+name: Merge when approved
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+concurrency:
+  group: merge-${{ github.event.issue.number }}
+jobs:
+  merge:
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.user.login == github.repository_owner &&
+      startsWith(github.event.comment.body, 'APPROVED by ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the approval, wait for the checks, merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          set -euo pipefail
+          say() { gh api "repos/$REPO/issues/$PR/comments" -f body="Not merged: $1" --silent; echo "$1"; exit 1; }
+          line=$(printf '%s\n' "$BODY" | head -n 1 | tr -d '\r')
+          [[ "$line" =~ ^APPROVED\ by\ (Claude|Muse)\ ([0-9a-f]{40})$ ]] || say "write \`APPROVED by Claude\` or \`APPROVED by Muse\`, then the full commit."
+          who=${BASH_REMATCH[1]}; sha=${BASH_REMATCH[2]}
+          read -r state base head from branch < <(gh api "repos/$REPO/pulls/$PR" --jq '[.state, .base.ref, .head.sha, (.head.repo.full_name // "none"), .head.ref] | join(" ")')
+          [[ "$state" == open && "$base" == main && "$from" == "$REPO" ]] || say "only an open pull request to main from a branch of this repository."
+          case "$branch" in claude/*) need=Muse ;; muse/*) need=Claude ;; *) say "the branch must start with claude/ or muse/." ;; esac
+          [[ "$who" == "$need" ]] || say "this branch needs an approval from $need."
+          [[ "$sha" == "$head" ]] || say "the approval is for an older commit. The newest is $head."
+          for _ in $(seq 1 80); do
+            result=$(gh api "repos/$REPO/commits/$sha/check-runs?check_name=test" --jq '.check_runs[0] | if . == null then "waiting" elif .status != "completed" then "waiting" else .conclusion end')
+            [[ "$result" == waiting ]] || break
+            sleep 8
+          done
+          [[ "$result" == success ]] || say "the checks ended as: $result."
+          gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=squash -f sha="$sha" --jq .message || say "GitHub refused the merge, most likely a conflict with main."
