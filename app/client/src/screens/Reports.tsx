@@ -141,7 +141,7 @@ export function Reports({ initialTab }: { initialTab?: Report } = {}) {
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 min-[900px]:gap-5">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3 min-[900px]:gap-5">
           <button type="button" onClick={nav.back} aria-label="Back" className="flex h-9 w-9 items-center justify-center rounded-control text-on-surface-muted transition-colors hover:bg-surface-subtle hover:text-on-surface min-[900px]:hidden">
             <ChevronLeft size={20} aria-hidden />
           </button>
