@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { FileDrop } from "../file-drop";
+import { FileDrop, readPdf } from "../file-drop";
 import { payslipText } from "../statement";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Link2, StickyNote, Upload } from "lucide-react";
 import { useData, useMonth, useAct } from "../data";
@@ -1595,7 +1595,7 @@ function ImportSheet({ open, onClose, sources, onApply }: {
     setLocked(null);
     setTargets({});
     try {
-      const got = await payslipText(new Uint8Array(await f.arrayBuffer()), withPassword);
+      const got = await payslipText(new Uint8Array(await f.arrayBuffer()), readPdf, withPassword);
       setPassword("");
       if (got.problem === "password" || got.problem === "wrong-password") {
         setLocked(f);
@@ -1609,13 +1609,23 @@ function ImportSheet({ open, onClose, sources, onApply }: {
     }
   };
 
+  // Where a line goes unless the person chooses otherwise. The menu shows this
+  // same answer, so nothing is saved that wasn't on screen.
+  const targetOf = (l: (typeof parsed.lines)[number], i: number, lines: PayslipLine[]): string => {
+    if (targets[i]) return targets[i]!;
+    if (l.unsure || l.cents === null) return "out";
+    if (/^(total )?gross( pay| earnings)?$/i.test(l.label.trim())) return "gross";
+    const same = lines.find((x) => x.name.toLowerCase() === l.label.toLowerCase());
+    return same ? `line:${same.id}` : "out";
+  };
+
   const apply = async () => {
     if (!person) return;
     const nextLines = [...person.lines];
     let gross = person.grossCents;
     parsed.lines.forEach((l, i) => {
       if (l.cents === null) return;
-      const target = targets[i] ?? (l.unsure ? "out" : /gross/i.test(l.label) ? "gross" : nextLines.find((x) => x.name.toLowerCase() === l.label.toLowerCase()) ? `line:${nextLines.find((x) => x.name.toLowerCase() === l.label.toLowerCase())!.id}` : "out");
+      const target = targetOf(l, i, nextLines);
       if (target === "out") return;
       if (target === "gross") { gross = l.cents; return; }
       if (target.startsWith("line:")) {
@@ -1634,9 +1644,9 @@ function ImportSheet({ open, onClose, sources, onApply }: {
     <Sheet title="Bring in a payslip or a sheet" open={open} onClose={onClose}>
       <div className="flex flex-col gap-3">
         <p className="t-body-sm text-on-surface-muted">
-          The file is read on this device and not kept. Tax numbers, account numbers and addresses are never saved or shown.
+          The file is never kept. Tax numbers, account numbers and addresses are never saved or shown.
         </p>
-        <FileDrop label="Drop a payslip here, or choose one" hint="PDF, Excel, CSV or text, up to 15 MB" accept=".pdf,.xlsx,.csv,.txt,.tsv,application/pdf,text/csv,text/plain"
+        <FileDrop label="Drop a payslip here, or choose one" hint="PDF, Excel, CSV or text, up to 8 MB" accept=".pdf,.xlsx,.csv,.txt,.tsv,application/pdf,text/csv,text/plain"
           onFiles={(files) => { if (files[0]) void onFile(files[0]); }} onError={setFileNote} />
         {fileNote && <p role="alert" className="t-body-sm rounded-control bg-warning-container px-3 py-2 text-on-warning-container">{fileNote}</p>}
         {locked && (
@@ -1676,9 +1686,8 @@ function ImportSheet({ open, onClose, sources, onApply }: {
                   <div key={i} className="flex flex-wrap items-center gap-2 px-3 py-2">
                     <span className="t-body min-w-0 flex-1 text-on-surface">{l.label}{l.unsure && <span className="t-label-sm ml-2 rounded-full bg-warning-container px-2 py-0.5 text-on-warning-container">Not sure — left out until you choose</span>}</span>
                     <span className="num t-body-sm text-on-surface-muted">{oldCents != null ? `${formatMoney(oldCents)} → ` : ""}{l.cents != null ? formatMoney(l.cents) : "couldn't be read"}</span>
-                    <select aria-label={`Where ${l.label} goes`} value={targets[i] ?? ""} onChange={(e) => setTargets((t) => ({ ...t, [i]: e.target.value }))}
+                    <select aria-label={`Where ${l.label} goes`} value={targetOf(l, i, person?.lines ?? [])} onChange={(e) => setTargets((t) => ({ ...t, [i]: e.target.value }))}
                       className="t-body-sm min-h-9 rounded-control border border-outline bg-surface px-2 text-on-surface">
-                      <option value="">Where it goes…</option>
                       <option value="gross">Gross pay</option>
                       {(person?.lines ?? []).map((x) => <option key={x.id} value={`line:${x.id}`}>{x.name}</option>)}
                       <option value="out">Leave it out</option>

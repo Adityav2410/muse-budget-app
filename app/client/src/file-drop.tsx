@@ -3,8 +3,17 @@
 // box is taken too, so the browser never opens it and leaves the app.
 import { useEffect, useRef, useState } from "react";
 import { FileUp } from "lucide-react";
+import { api } from "./api";
+import type { PdfReader } from "./statement";
 
-export const MAX_FILE_BYTES = 15 * 1024 * 1024;
+export const MAX_FILE_BYTES = 8 * 1024 * 1024;
+
+/** A PDF is opened by this app's own server, which keeps nothing of it. */
+export const readPdf: PdfReader = async (bytes, password) => {
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 32_768) text += String.fromCharCode(...bytes.subarray(i, i + 32_768));
+  return api.readPdf({ base64: btoa(text), password: password ?? "" });
+};
 
 export function FileDrop({ label, hint, accept, multiple = false, onFiles, onError }: {
   label: string; hint: string; accept: string; multiple?: boolean;
@@ -15,7 +24,7 @@ export function FileDrop({ label, hint, accept, multiple = false, onFiles, onErr
   const take = (list: FileList | null | undefined): void => {
     const files = Array.from(list ?? []).slice(0, multiple ? 20 : 1);
     const big = files.filter((f) => f.size > MAX_FILE_BYTES);
-    if (big.length > 0) onError(`${big[0]!.name} is larger than 15 MB, which is too large for a statement.`);
+    if (big.length > 0) onError(`${big[0]!.name} is larger than 8 MB, which is too large for a statement.`);
     const fine = files.filter((f) => f.size <= MAX_FILE_BYTES);
     if (fine.length > 0) onFiles(fine);
   };

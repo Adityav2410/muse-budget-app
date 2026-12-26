@@ -1,6 +1,6 @@
 // Reads a bank or card statement into rows, whatever the file: CSV, Excel,
-// OFX/QFX or a PDF with printed text. Everything here is plain arithmetic on
-// this device: no AI, no network, and the file itself is never kept.
+// OFX/QFX or a PDF with printed text. Everything here is plain arithmetic: no
+// AI, and the file itself is never kept.
 //
 // Amounts follow the ledger: money out is positive, money in is negative.
 // Whatever a bank prints is checked against the balances on the statement;
@@ -636,38 +636,17 @@ export function readPdfLines(lines: PdfLine[], opt: ReadOptions): ReadStatement 
   return settle("pdf", raw, opening, closing, skipped, period, opt);
 }
 
-/** The printed words of a PDF. Throws nothing for a protected file: the
- *  problem comes back instead, so the page can ask for the password. */
-export async function pdfWords(bytes: Uint8Array, password?: string): Promise<{ words: PdfWord[]; problem: "" | "password" | "wrong-password" | "scanned" }> {
-  const { getDocument } = await import("unpdf/pdfjs");
-  const task = getDocument({ data: bytes.slice(), password, isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 } as Parameters<typeof getDocument>[0]);
-  try {
-    const doc = await task.promise;
-    const words: PdfWord[] = [];
-    for (let p = 1; p <= Math.min(doc.numPages, 100); p++) {
-      const page = await doc.getPage(p);
-      const content = await page.getTextContent();
-      for (const it of content.items) {
-        if (!("str" in it) || it.str.trim() === "") continue;
-        const t = it.transform as number[];
-        words.push({ text: it.str, x0: t[4]!, x1: t[4]! + it.width, y: t[5]!, page: p, size: Math.hypot(t[2]!, t[3]!) || it.height || 10 });
-      }
-    }
-    return { words, problem: words.length < 5 ? "scanned" : "" };
-  } catch (e) {
-    const err = e as { name?: string; code?: number };
-    if (err.name === "PasswordException") return { words: [], problem: err.code === 2 ? "wrong-password" : "password" };
-    throw new Error("That PDF is damaged or isn't a real PDF. Try downloading it again.");
-  } finally {
-    await task.destroy();
-  }
-}
+export interface PdfRead { words: PdfWord[]; problem: "" | "password" | "wrong-password" | "scanned" }
+/** Opens a PDF. The page asks the app's own server (readPdf), because the PDF
+ *  library is larger than the rest of the app; the server and the tests call
+ *  the library directly. */
+export type PdfReader = (bytes: Uint8Array, password?: string) => Promise<PdfRead>;
 
 // ------------------------------------------------------------ any file
 
 /** Opens any statement file and reads it. The kind is decided by what is in
  *  the file, not by its name. */
-export async function readStatementFile(bytes: Uint8Array, opt: ReadOptions): Promise<ReadStatement> {
+export async function readStatementFile(bytes: Uint8Array, opt: ReadOptions, pdfWords: PdfReader): Promise<ReadStatement> {
   const starts = (...b: number[]): boolean => b.every((x, i) => bytes[i] === x);
   if (starts(0x25, 0x50, 0x44, 0x46)) {
     const { words, problem } = await pdfWords(bytes, opt.password);
@@ -730,7 +709,7 @@ export function payslipLines(lines: PdfLine[]): string[] {
 }
 
 /** The text of a payslip, one line each, for the payslip reader. */
-export async function payslipText(bytes: Uint8Array, password?: string): Promise<{ text: string; problem: StatementProblem }> {
+export async function payslipText(bytes: Uint8Array, pdfWords: PdfReader, password?: string): Promise<{ text: string; problem: StatementProblem }> {
   if (bytes[0] === 0x25 && bytes[1] === 0x50) {
     const { words, problem } = await pdfWords(bytes, password);
     return { problem, text: payslipLines(pdfLines(words)).join("\n") };

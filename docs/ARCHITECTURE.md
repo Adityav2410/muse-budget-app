@@ -97,10 +97,10 @@ never worked out in a screen file. Money is whole cents between client and serve
 Country rules are data files in `client/src/countries`. A new country is a new
 file, not a change to the screens.
 
-Statement files are opened by `app/client/src/statement.ts`, used by the page and
-by the server alike. PDFs are read with `unpdf` (Mozilla's PDF.js) and workbooks
-with `fflate`, both loaded only when a file needs them if the build splits its
-output. Without splitting they add about 440 KB (compressed) to the first load.
+Statement files are read by `app/client/src/statement.ts`, used by the page and by the
+server alike. Workbooks are unzipped with `fflate`. A PDF goes to the `readPdf` action,
+which takes out the printed words with `unpdf` (Mozilla's PDF.js) and keeps nothing: that
+library is larger than the rest of the app, and the platform's build can't load it later.
 
 **Rules on new purchases.** When a refresh or a change check brings bank purchases that
 were not here before, the app runs `applyRules` over them and queues the result as one

@@ -6170,6 +6170,20 @@ export const Actions = {
     },
   }),
 
+  readPdf: defineAction({
+    description: "Opens a PDF statement or payslip the person chose and returns its printed words with their places on the page. Nothing is stored or logged: not the file, not the words, not the password.",
+    request: z.object({ base64: z.string().min(8).max(11_000_000), password: z.string().max(200).default("") }),
+    response: z.object({
+      words: z.array(z.object({ text: z.string(), x0: z.number(), x1: z.number(), y: z.number(), page: z.number(), size: z.number() })),
+      problem: z.enum(["", "password", "wrong-password", "scanned"]),
+    }),
+    async handler(ctx, args) {
+      if (!DEMO_MODE) requireWriter(ctx);
+      const { pdfWords } = await import("./pdf");
+      return pdfWords(new Uint8Array(Buffer.from(args.base64, "base64")), args.password || undefined);
+    },
+  }),
+
   previewImport: defineAction({
     description: "Shows how a statement's rows would land in one account, and saves nothing. Send the file's text (CSV or OFX), or send the rows already read from any other file (a PDF, a scan, a photo) together with the opening and closing balance printed on it. The answer marks rows that are already here and says whether the balances add up. Amounts are money out positive, money in negative.",
     request: z.object({
