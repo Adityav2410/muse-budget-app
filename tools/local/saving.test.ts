@@ -336,3 +336,33 @@ describe("rules on purchases the bank sync brings", () => {
     expect((await txn("pl_move")).category).toBe("Transfer");
   });
 });
+
+describe("what a caller without an identity gets", () => {
+  test("a count of things to look at, never the words", async () => {
+    const accountId = (await h.run("getData")).accounts.find((a: { name: string }) => a.name === "Everyday card").accountId;
+    const day = new Date().toISOString().slice(0, 10);
+    await h.run("addTransaction", { date: day, merchant: "Secret Jeweller", amountCents: 500_000, direction: "spent", accountId, categoryId: "" });
+    expect((await h.run("getDailyMessage")).text).toContain("Secret Jeweller");
+    const seen = await h.run("getDailyMessage", {}, null);
+    expect(seen.count).toBeGreaterThan(0);
+    expect(seen.text).not.toMatch(/Jeweller|\$/);
+    // The waiting list names shops too.
+    expect((await h.run("getBootstrap")).sync.items.length).toBeGreaterThan(0);
+    expect((await h.run("getBootstrap", {}, null)).sync.items).toEqual([]);
+    await drain(h);
+  });
+  test("no way to point a fresh copy at another sheet, or to make one", async () => {
+    const x = await makeHarness(appDir);
+    await expect(x.run("saveDeploymentConfig", { workbook: "some-other-made-up-sheet" }, null)).rejects.toThrow(/private/i);
+    await expect(x.run("createWorkbook", { name: "Mine" }, null)).rejects.toThrow(/private/i);
+    expect((await x.run("getBootstrap", {}, null)).configured).toBe(false);
+  });
+});
+
+describe("which copy is a demo", () => {
+  test("follows from the name of the space, and only from that", async () => {
+    const { isDemoSpace } = await import(`${appDir}/server/src/demo.ts`);
+    expect(["budget-demo", "budget-final-design-test"].map(isDemoSpace)).toEqual([true, true]);
+    expect(["budget-v2", "budget-ai", "budget", "budget-chat-test", "demo-budget"].map(isDemoSpace)).toEqual([false, false, false, false, false]);
+  });
+});

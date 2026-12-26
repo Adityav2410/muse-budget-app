@@ -1,22 +1,18 @@
-// Demo mode — THIS TEST COPY ONLY (budget-final-design-test).
+// Demo mode: a copy of the app that shows a made-up household (Alex and Sam)
+// and can never touch a real sheet. getData returns a dataset made from
+// client/src/assets/made-up-household.json for ANY caller, so the screens can be
+// shown and shared, and every action that writes refuses (assertNotDemo).
 //
-// While DEMO_MODE is on, the app runs entirely on the made-up household
-// (Alex and Sam) from client/src/assets/made-up-household.json: getBootstrap
-// reports a configured budget and getData returns a dataset synthesized from
-// that JSON alone, for ANY caller — including one with no signed-in
-// identity — so the screens can be photographed and shared safely. No
-// workbook is read, no real household data is reachable, and every write
-// action refuses (see assertNotDemo and its use in actions.ts).
-//
-// Demo mode is an overlay, not a replacement: the deployment config and the
-// seeded-workbook binding underneath are untouched, and no refresh runs.
-// Flip DEMO_MODE to false and rebuild to restore the seeded-workbook
-// behavior exactly, identity guard included.
+// Which copy is a demo follows from the space's own name in space.json: one that
+// ends in "-demo", and the shared test copy. Every other copy is a real budget.
+// So one and the same code runs everywhere; nobody edits code to switch it.
 
+import space from "../../space.json" with { type: "json" };
 import fixtureJson from "../../client/src/assets/made-up-household.json" with { type: "json" };
 import { DEMO_INCOME_SOURCES, INDIA_DEMO_SOURCE } from "../../client/src/paychecks";
 
-export const DEMO_MODE = true;
+export const isDemoSpace = (slug: string): boolean => slug === "budget-final-design-test" || slug.endsWith("-demo");
+export const DEMO_MODE: boolean = isDemoSpace(space.slug);
 
 export const DEMO_MESSAGE =
   "This is a demo with made-up numbers, so nothing can be changed or saved here.";

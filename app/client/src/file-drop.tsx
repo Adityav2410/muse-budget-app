@@ -6,7 +6,7 @@ import { FileUp } from "lucide-react";
 import { api } from "./api";
 import type { PdfReader } from "./statement";
 
-export const MAX_FILE_BYTES = 8 * 1024 * 1024;
+export const MAX_FILE_BYTES = 8_000_000;
 
 /** A PDF is opened by this app's own server, which keeps nothing of it. */
 export const readPdf: PdfReader = async (bytes, password) => {

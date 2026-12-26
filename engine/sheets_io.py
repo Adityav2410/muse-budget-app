@@ -36,6 +36,12 @@ def _run(args, payload=None):
     return json.loads(out.stdout) if out.stdout.strip() else {}
 
 
+# RAW: shop names and statement lines come from outside. As USER_ENTERED, a text
+# such as =IMPORTXML(...) would run as a formula and could send the sheet's
+# contents away.
+VALUE_INPUT = "RAW"
+
+
 def get_values(spreadsheet_id, rng):
     d = _run(["sheets", "spreadsheets", "values", "get",
               "--params", json.dumps({"spreadsheetId": spreadsheet_id, "range": rng})])
@@ -46,7 +52,7 @@ def update_values(spreadsheet_id, rng, values):
     body = json.dumps({"range": rng, "majorDimension": "ROWS", "values": values})
     return _run(["sheets", "spreadsheets", "values", "update",
                  "--params", json.dumps({"spreadsheetId": spreadsheet_id, "range": rng,
-                                         "valueInputOption": "USER_ENTERED"}),
+                                         "valueInputOption": VALUE_INPUT}),
                  "--json", body])
 
 
@@ -59,7 +65,7 @@ def append_values(spreadsheet_id, rng, values):
     body = json.dumps({"range": rng, "majorDimension": "ROWS", "values": values})
     return _run(["sheets", "spreadsheets", "values", "append",
                  "--params", json.dumps({"spreadsheetId": spreadsheet_id, "range": rng,
-                                         "valueInputOption": "USER_ENTERED",
+                                         "valueInputOption": VALUE_INPUT,
                                          "insertDataOption": "INSERT_ROWS"}),
                  "--json", body])
 
