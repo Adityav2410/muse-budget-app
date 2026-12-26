@@ -19,7 +19,7 @@ import {
   type IncomeSource,
 } from "./paychecks";
 import {
-  GridHistory, fillRightChanges, formatPlannerPct, importKindOf, importReadableInApp,
+  GridHistory, fillRightChanges, formatPlannerPct,
   isDuplicatePayslip, parseIncomeImport, parsePlannerCell, parsePlannerPct, pasteBlockChanges,
   paycheckSavingRows, plannerSummary, selectionStats, spreadYearTotal, takeHomeDifference, totalIncomeOf,
   usualAmountCents, type PayslipColumn, type PlannerLineInput,
@@ -395,18 +395,6 @@ describe("C134/C138. The Income tab: paychecks as columns, checked arithmetic", 
 
 // ---------------------------------------------------------------------------
 describe("C134. Bringing income in from a file", () => {
-  test("what the app can read itself: CSV, plain text and a copied table — not a PDF, a picture or Excel", () => {
-    expect(importKindOf("payslip.pdf", "application/pdf")).toBe("pdf");
-    expect(importKindOf("payslip.png", "image/png")).toBe("image");
-    expect(importKindOf("sheet.xlsx", "")).toBe("excel");
-    expect(importKindOf("payslip.csv", "text/csv")).toBe("csv");
-    expect(importReadableInApp("csv")).toBe(true);
-    expect(importReadableInApp("text")).toBe(true);
-    expect(importReadableInApp("table")).toBe(true);
-    expect(importReadableInApp("pdf")).toBe(false);
-    expect(importReadableInApp("image")).toBe(false);
-    expect(importReadableInApp("excel")).toBe(false);
-  });
   test("tax numbers and account numbers are dropped, never shown; unsure lines are marked", () => {
     const text = [
       "Gross pay\t2,160.00",

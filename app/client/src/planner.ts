@@ -403,28 +403,11 @@ export function takeHomeDifference(col: PayslipColumn): number {
 }
 
 // ---------------------------------------------------------------------------
-// Bringing income in from a file (C134): what can be read INSIDE the
-// app is a copied table, a CSV, and a plain-text payslip paste. A PDF
-// or a picture of a payslip, and an Excel workbook, need Muse's
-// chat — the app says so on the import sheet rather than pretending.
+// Bringing income in from a file (C134). statement.ts opens the file (PDF,
+// Excel, CSV or text) on this device; this turns its lines into a preview.
 // Whatever is read is only ever a preview: the person checks it and
 // nothing saves without a yes.
 // ---------------------------------------------------------------------------
-
-export type ImportKind = "table" | "csv" | "text" | "pdf" | "image" | "excel";
-
-export function importKindOf(fileName: string, mime: string): ImportKind {
-  const name = fileName.toLowerCase();
-  if (mime === "application/pdf" || name.endsWith(".pdf")) return "pdf";
-  if (mime.startsWith("image/") || /\.(png|jpe?g|webp|heic)$/.test(name)) return "image";
-  if (/\.(xlsx|xls)$/.test(name) || mime.includes("spreadsheetml") || mime.includes("ms-excel")) return "excel";
-  if (name.endsWith(".csv") || mime === "text/csv") return "csv";
-  return "text";
-}
-
-/** True when the app itself can read the file: CSV and plain text.
- *  PDFs, pictures and Excel files go through Muse's chat. */
-export const importReadableInApp = (kind: ImportKind): boolean => kind === "csv" || kind === "text" || kind === "table";
 
 export interface ImportLine { label: string; cents: number | null; unsure: boolean }
 

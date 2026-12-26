@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from "react";
+import { FileDrop } from "../file-drop";
+import { payslipText } from "../statement";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Link2, StickyNote, Upload } from "lucide-react";
 import { useData, useMonth, useAct } from "../data";
 import { useNav } from "../nav";
@@ -18,7 +20,7 @@ import { depositsForSources } from "./Income";
 import {
   GridHistory, fillRightChanges, formatPlannerPct, parseIncomeImport, parsePlannerCell, parsePlannerPct, pasteBlockChanges,
   paycheckSavingRows, plannerSummary, selectionStats, spreadYearTotal, takeHomeDifference, totalIncomeOf, usualAmountCents,
-  importKindOf, importReadableInApp, isDuplicatePayslip, type CellChange, type PayslipColumn,
+  isDuplicatePayslip, type CellChange, type PayslipColumn,
 } from "../planner";
 import { itemsForMonth, itemMonthlyCents, toItem } from "../items";
 import { monthLabel } from "../say";
@@ -1560,9 +1562,8 @@ function OtherIncomeBlock({ year, monthIdx, other }: { year: number; monthIdx: n
  *  pasted payslip text is read here and shown first — person, pay
  *  date, each line, where it will go, old and new amount. Unsure
  *  lines are marked and left out until chosen; nothing saves without
- *  a yes; the file itself is not kept after reading. A PDF, a
- *  picture or an Excel workbook cannot be read inside the app — the
- *  sheet says so plainly and points at Muse's chat. */
+ *  a yes; the file itself is not kept after reading. PDF and
+ *  Excel files are read here too; a picture goes to Muse's chat. */
 function ImportSheet({ open, onClose, sources, onApply }: {
   open: boolean; onClose: () => void; sources: IncomeSource[];
   onApply: (next: IncomeSource[], label: string) => Promise<void>;
@@ -1582,17 +1583,25 @@ function ImportSheet({ open, onClose, sources, onApply }: {
     ? isDuplicatePayslip(imported, { person: person.name, payDate, gross: grossLine.cents, takeHome: takeHomeLine.cents })
     : false;
 
-  const onFile = async (f: File | undefined) => {
-    if (!f) return;
-    const kind = importKindOf(f.name, f.type);
-    if (!importReadableInApp(kind)) {
-      setFileNote(kind === "excel"
-        ? "Excel files can't be read inside the app. Copy the table and paste it here instead — or bring the file to Muse's chat and it will read it there."
-        : "PDFs and pictures of payslips can't be read inside the app. Bring the file to Muse's chat and it will read it there — or copy the payslip's text and paste it here.");
-      return;
-    }
+  const [locked, setLocked] = useState<File | null>(null);
+  const [password, setPassword] = useState("");
+  const onFile = async (f: File, withPassword?: string) => {
     setFileNote("");
-    setText(await f.text());
+    setLocked(null);
+    setTargets({});
+    try {
+      const got = await payslipText(new Uint8Array(await f.arrayBuffer()), withPassword);
+      setPassword("");
+      if (got.problem === "password" || got.problem === "wrong-password") {
+        setLocked(f);
+        setText("");
+        setFileNote(got.problem === "password" ? "This PDF needs its password. It is used once and never saved." : "That password didn't open it.");
+      } else if (got.problem === "old-excel") setFileNote("This is the old Excel format. Save it as .xlsx first, or paste the table below.");
+      else if (got.problem || !got.text.trim()) setFileNote("This one is a picture, with no text to read. Attach it in the Muse chat, or paste its text below.");
+      else setText(got.text);
+    } catch (e) {
+      setFileNote(e instanceof Error ? e.message : "That file couldn't be read.");
+    }
   };
 
   const apply = async () => {
@@ -1620,13 +1629,20 @@ function ImportSheet({ open, onClose, sources, onApply }: {
     <Sheet title="Bring in a payslip or a sheet" open={open} onClose={onClose}>
       <div className="flex flex-col gap-3">
         <p className="t-body-sm text-on-surface-muted">
-          A CSV file, a copied table or pasted payslip text is read right here. A PDF, a picture or an Excel file can&apos;t be read inside the app — bring those to Muse&apos;s chat instead. The file is not kept after reading, and tax numbers, account numbers and addresses are never saved or shown.
+          The file is read on this device and not kept. Tax numbers, account numbers and addresses are never saved or shown.
         </p>
-        <label className="flex flex-col gap-1">
-          <span className="t-label text-on-surface">Choose a file</span>
-          <input type="file" aria-label="Choose a payslip or sheet file" accept=".csv,.txt,.tsv,text/csv,text/plain" onChange={(e) => void onFile(e.target.files?.[0])} className="t-body" />
-        </label>
+        <FileDrop label="Drop a payslip here, or choose one" hint="PDF, Excel, CSV or text, up to 15 MB" accept=".pdf,.xlsx,.csv,.txt,.tsv,application/pdf,text/csv,text/plain"
+          onFiles={(files) => { if (files[0]) void onFile(files[0]); }} onError={setFileNote} />
         {fileNote && <p role="alert" className="t-body-sm rounded-control bg-warning-container px-3 py-2 text-on-warning-container">{fileNote}</p>}
+        {locked && (
+          <form className="flex items-end gap-3" onSubmit={(e) => { e.preventDefault(); void onFile(locked, password); }}>
+            <label className="flex flex-1 flex-col gap-1">
+              <span className="t-label text-on-surface">Password</span>
+              <input type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} className="t-body min-h-11 rounded-control border border-outline bg-surface px-3 text-on-surface" />
+            </label>
+            <Button look="main" type="submit" disabled={!password}>Open it</Button>
+          </form>
+        )}
         <label className="flex flex-col gap-1">
           <span className="t-label text-on-surface">Or paste the payslip or table</span>
           <textarea aria-label="Paste a payslip or table" value={text} onChange={(e) => setText(e.target.value)} rows={5} className="t-body rounded-control border border-outline bg-surface px-3 py-2 text-on-surface" placeholder={"Gross pay\t2,160.00\n401(k)\t150.00"} />

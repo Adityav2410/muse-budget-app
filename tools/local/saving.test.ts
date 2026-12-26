@@ -199,3 +199,39 @@ describe("quick work", () => {
     expect((await data()).transactions.find((t: { txnId: string }) => t.txnId === txn).note).toBe("partner's");
   });
 });
+
+describe("statements", () => {
+  test("a statement is checked, saved without doubles, and one Undo takes it all back", async () => {
+    await h.run("createManualAccount", { name: "Statement account", kind: "bank", country: "US", currency: "USD", cents: 100_000, showInBudget: true, asOf: "2026-11-30", owner: "Alex" });
+    await drain(h);
+    const { accounts, categories } = await h.run("getData");
+    const accountId = accounts.find((a: { name: string }) => a.name === "Statement account").accountId;
+    const categoryId = categories.find((c: { name: string }) => c.name === "Bakery").categoryId;
+    await h.run("addTransaction", { date: "2026-12-03", merchant: "Print Shop", amountCents: 2_000, direction: "spent", accountId, categoryId });
+    await drain(h);
+    const text = "Date,Description,Debit,Credit,Balance\n12/02/2026,Garden Center,30.00,,970.00\n12/03/2026,PRINT SHOP 44,20.00,,950.00\n12/04/2026,Refund,,5.00,955.00\n";
+    const look = await h.run("previewImport", { accountId, fileName: "made-up.csv", text });
+    expect([look.newCount, look.duplicateCount, look.balanceCheck]).toEqual([2, 1, "match"]);
+    const done = await h.run("commitImport", {
+      accountId, fileName: "made-up.csv", periodStart: "2026-12-02", periodEnd: "2026-12-04",
+      openingBalanceCents: 100_000, closingBalanceCents: 95_500, closingDate: "2026-12-04",
+      rows: look.rows.map((r: { date: string; description: string; amountCents: number; duplicate: boolean }) => ({ date: r.date, description: r.description, amountCents: r.amountCents, skip: r.duplicate })),
+    });
+    expect(done.committed).toBe(2);
+    expect((await drain(h)).failed).toBe(0);
+    expect(find(h, "Transactions", "Garden Center").length).toBe(1);
+    // The row left out as a double still counts in the statement's own sum.
+    expect(find(h, "STATEMENT_IMPORTS", done.importId)[0]!.includes("tie")).toBe(true);
+    const again = await h.run("previewImport", { accountId, fileName: "made-up.csv", text });
+    expect(again.newCount).toBe(0);
+    await h.run("undoImport", { importId: done.importId, force: false });
+    expect((await drain(h)).failed).toBe(0);
+    const after = await h.run("previewImport", { accountId, fileName: "made-up.csv", text });
+    expect([after.newCount, after.duplicateCount]).toEqual([2, 1]);
+  });
+  test("rows read elsewhere, such as from a photo in the chat, pass the same check", async () => {
+    const accountId = (await h.run("getData")).accounts.find((a: { name: string }) => a.name === "Statement account").accountId;
+    const look = await h.run("previewImport", { accountId, fileName: "photo.jpg", rows: [{ date: "2026-12-10", description: "Florist", amountCents: 1_000 }], openingBalanceCents: 95_500, closingBalanceCents: 94_000 });
+    expect([look.balanceCheck, look.offByCents]).toEqual(["off", -500]);
+  });
+});
