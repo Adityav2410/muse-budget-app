@@ -1,0 +1,6 @@
+dist/
+*.tsbuildinfo
+.generated/
+node_modules/
+*.woff2
+*.muse-github-snapshot-sync.json
