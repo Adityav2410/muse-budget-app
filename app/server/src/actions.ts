@@ -2827,7 +2827,7 @@ async function applyRulesToPastCore(
   ctx: Ctx,
   dep: { ledgerId: string; planId: string },
   world: RuleWorld,
-  opts: { includeClosedMonths: boolean },
+  opts: { includeClosedMonths: boolean; arrivals?: ReadonlySet<string> },
 ): Promise<{ ops: SheetOp[]; undo: UndoPayload; count: number }> {
   const db = ctx.db<typeof schema>();
   const actor = actorOf(ctx);
@@ -2847,9 +2847,13 @@ async function applyRulesToPastCore(
   const existingGoalKeys = new Set(
     (await db.select().from(schema.goalEntries)).map((e) => `${e.goalId}|${e.txnId}`),
   );
-  const openReviewTxnIds = new Set(
-    (await db.select().from(schema.reviewItems)).filter((r) => r.status === "open").map((r) => r.txnId),
-  );
+  const openReviews = (await db.select().from(schema.reviewItems)).filter((r) => r.status === "open");
+  const openReviewTxnIds = new Set(openReviews.map((r) => r.txnId));
+  const reviewIndex = openReviews.length > 0 ? await indexTab(ctx, dep, "REVIEW_QUEUE", "item_id") : null;
+  // For purchases that just arrived, ids follow from the purchase: if two
+  // copies of the app file the same one, the second append finds the row
+  // already there and adds nothing.
+  const idFor = (prefix: string, txnId: string, part: string): string => (opts.arrivals ? `${prefix}_${txnId}_${part}` : newId(prefix));
   const txnIndex = await indexTab(ctx, dep, "TRANSACTIONS", "txn_id");
   const txnHeaders = await tabHeaders(ctx, dep, "ledger", "TRANSACTIONS");
   const rqHeaders = await tabHeaders(ctx, dep, "ledger", "REVIEW_QUEUE");
@@ -2867,8 +2871,13 @@ async function applyRulesToPastCore(
 
   for (const t of live) {
     if (t.isSplitChild || parentIds.has(t.txnId)) continue;
+    if (opts.arrivals && !opts.arrivals.has(t.txnId)) continue;
     if (!opts.includeClosedMonths && closedMonths.has(t.month)) continue;
-    const outcome = applyRules(defs, rulePurchaseOf(t, pairById, ownerByAccount, world.groupIdByCatId), rctx);
+    // The bank sync already used the old-format rules, and then matched the
+    // two sides of a transfer. That match stands: only a rule made in the
+    // builder may change an arriving transfer.
+    const mine = opts.arrivals && t.transferPairId ? defs.filter((d) => !d.legacy) : defs;
+    const outcome = applyRules(mine, rulePurchaseOf(t, pairById, ownerByAccount, world.groupIdByCatId), rctx);
     if (outcome.matchedRuleIds.length === 0) continue;
     const found = txnIndex(t.txnId);
     if (!found) continue;
@@ -2879,10 +2888,10 @@ async function applyRulesToPastCore(
     // Split first: it replaces the purchase's own category entirely.
     if (outcome.split) {
       const childIds: string[] = [];
-      for (const part of outcome.split.parts) {
+      for (const [n, part] of outcome.split.parts.entries()) {
         const partCat = catById.get(part.categoryId);
         if (!partCat) continue;
-        const childId = newId("TX");
+        const childId = idFor("TX", t.txnId, String(n + 1));
         childIds.push(childId);
         const partAmount = part.cents / 100;
         childRows.push(fullRow(txnHeaders, {
@@ -2977,6 +2986,23 @@ async function applyRulesToPastCore(
       changed = true;
     }
 
+    // Filed or split now, so the question "which category?" is answered.
+    if (local.categoryId || outcome.split) {
+      for (const item of openReviews) {
+        if (item.txnId !== t.txnId || item.issue !== "uncategorized") continue;
+        const row = reviewIndex?.(item.itemId);
+        if (!row) continue;
+        const itemEdit = new RowEdit(row, "REVIEW_QUEUE", "ledger");
+        itemEdit.set("status", "resolved");
+        itemEdit.set("resolved_at", today);
+        itemEdit.set("resolution", "Filed by a rule");
+        ops.push(...itemEdit.ops());
+        undoCells.push(...itemEdit.undoCells());
+        await db.update(schema.reviewItems).set({ status: "resolved" }).where(eq(schema.reviewItems.itemId, item.itemId));
+        openReviewTxnIds.delete(t.txnId);
+      }
+    }
+
     if (edit.size > 0) {
       ops.push(...edit.ops());
       undoCells.push(...edit.undoCells());
@@ -2985,7 +3011,7 @@ async function applyRulesToPastCore(
 
     // Count toward a goal — never twice for the same purchase.
     if (outcome.goal && !existingGoalKeys.has(`${outcome.goal.goalId}|${t.txnId}`)) {
-      const entryId = newId("GE");
+      const entryId = idFor("GE", t.txnId, outcome.goal.goalId);
       const ruleName = defs.find((d) => d.ruleId === outcome.goal!.ruleId)?.name ?? "a rule";
       geRows.push(fullRow(geHeaders, {
         entry_id: entryId, goal_id: outcome.goal.goalId, date: today, amount: outcome.goal.cents / 100,
@@ -3028,7 +3054,7 @@ async function applyRulesToPastCore(
         ? "A rule asked for a look"
         : "";
     if (askIssue && !openReviewTxnIds.has(t.txnId)) {
-      const itemId = newId("RQ");
+      const itemId = idFor("RQ", t.txnId, "rule");
       reviewItemIds.push(itemId);
       rqRows.push(fullRow(rqHeaders, {
         item_id: itemId, created_at: today, txn_id: t.txnId, date: t.date, account_name: t.accountName,
@@ -3074,6 +3100,43 @@ async function applyRulesToPast(
     summary, action: "applyRuleToPast", payload,
   });
   return { actionId: queued.actionId, writeId: queued.writeId, count };
+}
+
+/** Reads the sheet again, then runs the household's rules over bank purchases
+ *  that were not here before. The bank sync only knows the old rule format, so
+ *  a rule made in the builder is applied here, by the same one function that
+ *  the preview and Review use. One Undo takes it all back. */
+async function refreshAndFile(ctx: Ctx, light: boolean, only?: Set<string>): Promise<{ txnCount: number; savedAt: string }> {
+  const db = ctx.db<typeof schema>();
+  const [loadedBefore] = await db.select().from(schema.snapshotMeta).where(eq(schema.snapshotMeta.id, 1));
+  const known = new Set((await db.select({ id: schema.transactions.txnId }).from(schema.transactions)).map((t) => t.id));
+  const result = await runRefresh(ctx, light, only);
+  if (!loadedBefore) return result;
+  // A purchase from long ago that turns up now is history being filled in,
+  // not a new arrival. "Apply rules to past purchases" is there for that.
+  const oldest = addDaysTo(todayInTz(await tzOf(db)), -45);
+  const arrivals = new Set((await db.select().from(schema.transactions))
+    .filter((t) => !known.has(t.txnId) && t.source === "plaid" && !t.deletedAt && t.date >= oldest).map((t) => t.txnId));
+  if (arrivals.size === 0) return result;
+  try {
+    await assertSchemaWritable(ctx);
+    const dep = await requireDeployment(ctx);
+    const { ops, undo, count } = await applyRulesToPastCore(ctx, dep, await loadRuleWorld(db), { includeClosedMonths: false, arrivals });
+    if (count === 0) return result;
+    const actionId = newId("ACT");
+    const summary = `Rules filed ${count} new purchase${count === 1 ? "" : "s"}`;
+    const payload: { undo: UndoPayload } = { undo };
+    await enqueue(ctx, {
+      actionId, label: summary, entityKey: "rules:arrivals", lane: "now", ops,
+      logRow: actionLogRow(actionId, ctx, "applyRuleToPast", summary, "", payload),
+      summary, action: "applyRuleToPast", payload,
+    });
+    ctx.invalidateQueries();
+  } catch (e) {
+    // The new purchases are in either way; they can still be filed by hand.
+    console.error(`rules on new purchases: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return result;
 }
 
 /** The engine's view of one stored purchase, as it came from the bank.
@@ -3653,7 +3716,7 @@ export const Actions = {
     async handler(ctx) {
       assertNotDemo();
       requireViewerOrAgent(ctx);
-      return runRefresh(ctx, false);
+      return refreshAndFile(ctx, false);
     },
   }),
 
@@ -3665,7 +3728,7 @@ export const Actions = {
     async handler(ctx) {
       assertNotDemo();
       requireViewerOrAgent(ctx);
-      return runRefresh(ctx, true);
+      return refreshAndFile(ctx, true);
     },
   }),
 
@@ -3740,7 +3803,9 @@ export const Actions = {
       // "Check for changes" and file-moved cases, which call refreshData /
       // refreshLight directly.
       const movedLogical = [...new Set(otherMoved.map((t) => logicalTab(t) ?? t))];
-      const result = await runRefresh(ctx, true, new Set(movedLogical));
+      const result = await refreshAndFile(ctx, true, new Set(movedLogical));
+      // With the app closed nobody else would send what the rules just filed.
+      if ((await syncStatus(ctx)).pending > 0) await drainQueue(ctx).catch(() => undefined);
       await appStateSet(ctx, "last_check_at", new Date().toISOString());
       return {
         ok: true, changed: true, changedTabs: [...new Set(otherMoved)],

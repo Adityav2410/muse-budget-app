@@ -20,8 +20,8 @@ Order can change. "C" numbers are the items used while planning.
 - [x] Statements and payslips from CSV, Excel, OFX and PDF; drag and drop (C144, C147, C152)
 - [x] Outside changes show within 2 seconds; setup short enough for a chat call (C153)
 - [ ] Muse chat through the same actions, tried on the next build (C137, C142)
-- [ ] Look at every page at 390 px and 1,440 px
-- [ ] The bank engine calls the same rule function as the app
+- [x] Look at every page at 390 px and 1,440 px
+- [x] Rules made in the app file new bank purchases as they arrive
 
 ## Before the live update
 

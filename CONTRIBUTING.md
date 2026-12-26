@@ -27,9 +27,10 @@ kept here.
   with a plain request that uses no AI, and wakes only when there is one.
 - **Look at:** wrong money sums, lost or doubled data, privacy and sign-in, and what the
   platform can't run. Not style. The checks cover the rest. Aim for two minutes.
-- **Answer:** one comment. Its first line is `APPROVED by Muse <full commit>` (or
+- **Answer:** one comment, or for Muse a line in the shared doc while its GitHub comments
+  need a tap each. The first line is `APPROVED by Muse <full commit>` (or
   `by Claude`), or `CHANGES by Muse` with a short list of what must change.
-- **Merge:** happens by itself on approval, once the checks have passed
+- **Merge:** happens by itself on an approving comment, once the checks have passed
   (`.github/workflows/merge-when-approved.yml`). A new commit needs a new approval.
 - **Don't wait:** the author starts the next branch at once, on top of this one if needed.
 - Small remarks don't hold up an approval; they go into the next pull request.

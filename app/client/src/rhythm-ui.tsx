@@ -116,7 +116,7 @@ export function RhythmFields({ rhythm, onChange, cents }: {
 
       {kind === "monthly" && (
         <div className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="block">
+          <label className="flex flex-col gap-1">
             <span className="t-label text-on-surface">Day of the month</span>
             <input aria-label="Day of the month" inputMode="numeric" value={dayText}
               disabled={rhythm.day == null}

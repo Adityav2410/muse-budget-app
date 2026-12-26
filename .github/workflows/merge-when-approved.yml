@@ -44,7 +44,12 @@ jobs:
           [[ "$who" == "$need" ]] || say "this branch needs an approval from $need."
           [[ "$sha" == "$head" ]] || say "the approval is for an older commit. The newest is $head."
           for _ in $(seq 1 80); do
-            result=$(gh api "repos/$REPO/commits/$sha/check-runs?check_name=test" --jq '.check_runs[0] | if . == null then "waiting" elif .status != "completed" then "waiting" else .conclusion end')
+            # Every check on the commit counts, except this workflow's own run.
+            result=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '
+              [.check_runs[] | select(.name != "merge")] |
+              if length == 0 or any(.[]; .status != "completed") then "waiting"
+              elif all(.[]; .conclusion == "success" or .conclusion == "skipped") then "success"
+              else "failure" end')
             [[ "$result" == waiting ]] || break
             sleep 8
           done
