@@ -148,7 +148,7 @@ export function Reports({ initialTab }: { initialTab?: Report } = {}) {
           <h1 className="t-headline-lg text-on-surface">Reports</h1>
           {/* C133 point 5: five tabs now — the strip scrolls sideways
               inside itself on a phone, the page never scrolls. */}
-          <div className="max-w-full overflow-x-auto">
+          <div className="min-w-0 max-w-full overflow-x-auto">
             <div className="inline-flex items-center rounded-control border border-outline-variant bg-surface-muted p-0.5 whitespace-nowrap" role="tablist" aria-label="Choose a report">
               {([["spending", "Spending"], ["cashflow", "Cash flow"], ["trends", "Trends"], ["year", "Year"], ["networth", "Net worth"]] as [Report, string][]).map(([r, label]) => (
                 <button

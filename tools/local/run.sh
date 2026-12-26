@@ -15,6 +15,8 @@ cat > "$work/tsconfig.base.json" <<'JSON'
 JSON
 mkdir -p "$work/server/.generated"
 sed '/^function describeGwsCall/,$d' "$work/server/src/privileged.ts" | sed 's/definePrivilegedHandlers, //' > "$work/server/.generated/privileged.contract.ts"
+# The real build resolves this alias; a plain path works in every Bun version.
+sed -i.bak 's#"@space/privileged"#"../.generated/privileged.contract"#' "$work/server/src/actions.ts" && rm -f "$work/server/src/actions.ts.bak"
 # Fonts are not in the repository; the browser falls back to its own.
 python3 - "$work" "$root" <<'PY'
 import json, re, sys

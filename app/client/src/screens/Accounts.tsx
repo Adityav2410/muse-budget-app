@@ -584,11 +584,16 @@ function NetWorthHead({ totalCents, assetsCents, liabCents, noBalanceCount, unpr
               {formatMoneyCcy(u.cents, u.currency)} in {u.currency} is not in the total — there is no exchange rate for {u.currency}. Add one in Settings, under Country and money.
             </p>
           ))}
-          {additionsInRange.map((a) => (
+          {additionsInRange.length === 1 && additionsInRange.map((a) => (
             <p key={a.accountId} className="t-body-sm text-on-surface-muted">
-              {a.name} was added {whenText(a.date, today)} — its balance isn&apos;t counted as a gain in the change above.
+              {a.name} was added {whenText(a.date, today)}. Its balance isn&apos;t counted as a gain.
             </p>
           ))}
+          {additionsInRange.length > 1 && (
+            <p className="t-body-sm text-on-surface-muted" title={additionsInRange.map((a) => `${a.name}, ${whenText(a.date, today)}`).join("; ")}>
+              {additionsInRange.length} accounts were added in this time. Their balances aren&apos;t counted as a gain.
+            </p>
+          )}
         </div>
         {points.length >= 2 && (
           <div className="inline-flex shrink-0 items-center rounded-control border border-outline-variant bg-surface-muted p-0.5" role="tablist" aria-label="Timeframe">

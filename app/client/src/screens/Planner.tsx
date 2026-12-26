@@ -17,7 +17,7 @@ import {
 import { depositsForSources } from "./Income";
 import {
   GridHistory, fillRightChanges, formatPlannerPct, parseIncomeImport, parsePlannerCell, parsePlannerPct, pasteBlockChanges,
-  plannerSummary, selectionStats, spreadYearTotal, takeHomeDifference, totalIncomeOf, usualAmountCents,
+  paycheckSavingRows, plannerSummary, selectionStats, spreadYearTotal, takeHomeDifference, totalIncomeOf, usualAmountCents,
   importKindOf, importReadableInApp, isDuplicatePayslip, type CellChange, type PayslipColumn,
 } from "../planner";
 import { itemsForMonth, itemMonthlyCents, toItem } from "../items";
@@ -284,28 +284,9 @@ function PlannerBudget({ year, today }: { year: number; today: string }) {
     });
     // Paycheck saving lines (401(k), Roth, HSA…) as calculated rows in
     // Retirement: straight from the Income tab, never typed here.
-    const paycheckRows: PRow[] = [];
-    const seenLineNames = new Set<string>();
-    for (const s of sources) {
-      for (const l of s.lines) {
-        if (l.counts !== "saving" || l.amountCents <= 0 || seenLineNames.has(l.name)) continue;
-        seenLineNames.add(l.name);
-        const planned = Array.from({ length: 12 }, (_, i) => {
-          const month = monthOf(year, i);
-          const fig = monthIncome([s], month);
-          const checks = fig.perSource[0]?.paydays.length ?? 0;
-          if (isEvenedOut(s)) {
-            const yearChecks = monthIncome([s], monthOf(year, 0));
-            void yearChecks;
-            const totalYear = Array.from({ length: 12 }, (_, j) => monthIncome([s], monthOf(year, j)).savingCents).reduce((a, b) => a + b, 0);
-            const share = savingLinesCents(s) > 0 ? l.amountCents / savingLinesCents(s) : 0;
-            return Math.round((totalYear / 12) * share) + (i === 11 ? Math.round(totalYear * share) - Math.round((totalYear / 12) * share) * 12 : 0);
-          }
-          return l.amountCents * checks;
-        });
-        paycheckRows.push({ id: `payline:${l.name}`, name: l.name, kind: "saving", section: "retirement", planned, spent: planned, calc: true });
-      }
-    }
+    const paycheckRows: PRow[] = paycheckSavingRows(sources, year).map((l) => ({
+      id: `payline:${l.name}`, name: l.name, kind: "saving", section: "retirement", planned: l.planned, spent: l.planned, calc: true,
+    }));
     return { income, takeHome, paycheckSaving, rows, summaryCalc, paycheckRows, partOf };
   }, [data, year, today, otherByMonth, rowOrder, savingParts]);
 
@@ -315,6 +296,12 @@ function PlannerBudget({ year, today }: { year: number; today: string }) {
   // Sections in the C138.4 order (Type view) or by group (C141 switch).
   const sections = useMemo(() => {
     const catById = new Map(data.categories.map((c) => [c.categoryId, c]));
+    // 401(k), Roth, HSA … are what "From paychecks" is made of, so they
+    // stand right under it.
+    const placePaycheckRows = (list: PRow[]) => {
+      const at = list.findIndex((r) => r.id === "paycheck_saving");
+      list.splice(at === -1 ? list.length : at + 1, 0, ...model.paycheckRows);
+    };
     if (viewBy === "group") {
       const out: { key: string; title: string; rows: PRow[] }[] = [];
       for (const g of groupsOf(data)) {
@@ -323,7 +310,7 @@ function PlannerBudget({ year, today }: { year: number; today: string }) {
           const cat = catById.get(r.id);
           return cat ? groupIdOf(data, cat) === g.id : g.id === "other";
         });
-        if (g.id === "saving") grows.push(...model.paycheckRows);
+        if (g.id === "saving") placePaycheckRows(grows);
         if (grows.length) out.push({ key: `g:${g.id}`, title: g.name, rows: grows });
       }
       return out;
@@ -342,7 +329,7 @@ function PlannerBudget({ year, today }: { year: number; today: string }) {
     ];
     return defs.map((d) => {
       const srows = bySection(d.key);
-      if (d.key === "retirement") srows.push(...model.paycheckRows);
+      if (d.key === "retirement") placePaycheckRows(srows);
       return { ...d, rows: srows };
     }).filter((s) => s.rows.length > 0);
   }, [data, rows, viewBy, model]);
@@ -355,7 +342,7 @@ function PlannerBudget({ year, today }: { year: number; today: string }) {
       out.push({ row: sectionRowOf(s.key, s.title, s.rows), depth: 0, sectionKey: s.key, sectionTitle: s.title, isSection: true });
       if (collapsed[s.key]) continue;
       for (const r of s.rows) {
-        out.push({ row: r, depth: 1 });
+        out.push({ row: r, depth: r.id.startsWith("payline:") ? 2 : 1 });
         if (openItems.has(r.id)) {
           const items = (data.items ?? []).map(toItem);
           for (const item of itemsForMonth(items, r.id, monthOf(year, 0)).concat(
@@ -376,7 +363,9 @@ function PlannerBudget({ year, today }: { year: number; today: string }) {
     return out;
   }, [sections, collapsed, openItems, data, year]);
 
-  function sectionRowOf(key: string, title: string, srows: PRow[]): PRow {
+  function sectionRowOf(key: string, title: string, all: PRow[]): PRow {
+    // The pay lines are parts of "From paychecks", never on top of it.
+    const srows = all.some((r) => r.id === "paycheck_saving") ? all.filter((r) => !r.id.startsWith("payline:")) : all;
     const planned = Array.from({ length: 12 }, (_, i) => srows.reduce((s, r) => s + (r.planned[i] ?? 0), 0));
     const spent = Array.from({ length: 12 }, (_, i) => srows.reduce((s, r) => s + (r.spent[i] ?? 0), 0));
     return { id: `section:${key}`, name: title, kind: "", section: key, planned, spent, calc: true };
@@ -663,7 +652,7 @@ function PlannerBudget({ year, today }: { year: number; today: string }) {
     const bg = row.calc ? "" : INPUT_CELL_BG;
     return (
       <td key={`a${monthIdx}`}
-        className={`relative border-l border-outline-variant px-1.5 py-1 text-right align-top ${bg} ${monthIdx === currentIdx ? "bg-primary-container/20" : ""} ${monthIdx % 2 === 1 ? "bg-opacity-60" : ""} ${isSel ? "outline outline-2 outline-primary -outline-offset-2" : ""} ${badCells.has(cellKey(row.id, monthIdx)) ? "outline outline-2 outline-error -outline-offset-2" : ""}`}
+        className={`relative border-l border-outline-variant px-1.5 py-1 text-right align-middle ${bg} ${monthIdx === currentIdx ? "bg-primary-container/20" : ""} ${monthIdx % 2 === 1 ? "bg-opacity-60" : ""} ${isSel ? "outline outline-2 outline-primary -outline-offset-2" : ""} ${badCells.has(cellKey(row.id, monthIdx)) ? "outline outline-2 outline-error -outline-offset-2" : ""}`}
         onMouseDown={(e) => {
           if (editing) return;
           if (e.shiftKey && sel) setSelEnd({ row: rIdx, col: monthIdx });
@@ -710,7 +699,7 @@ function PlannerBudget({ year, today }: { year: number; today: string }) {
   };
   const renderPctCell = (row: PRow, rIdx: number, monthIdx: number) => (
     <td key={`p${monthIdx}`}
-      className={`num t-body-sm border-outline-variant px-1 py-1 text-right align-top text-on-surface-muted ${monthIdx === currentIdx ? "bg-primary-container/20" : ""}`}
+      className={`num t-body-sm border-outline-variant px-1 py-1 text-right align-middle text-on-surface-muted ${monthIdx === currentIdx ? "bg-primary-container/20" : ""}`}
       onMouseDown={() => { if (!editing) { setSel({ row: rIdx, col: monthIdx }); setSelEnd(null); } }}
       onDoubleClick={() => {
         if (!isEditable(row)) return;
@@ -949,15 +938,15 @@ function PlannerBudget({ year, today }: { year: number; today: string }) {
                       </span>
                     </th>
                     {visibleMonths.flatMap((mi) => [renderAmountCell(row, rIdx, mi), renderPctCell(row, rIdx, mi)])}
-                    <td className="num t-body-sm px-2 py-1 text-right align-top">
+                    <td className="num t-body-sm px-2 py-1 text-right align-middle">
                       {isEditable(row) ? (
                         <button type="button" aria-label={`Change the year total for ${row.name}`} onClick={() => setYearEdit({ row, text: String(row.planned.reduce((s, v) => s + v, 0) / 100), mode: "evenly" })} className="font-semibold text-on-surface hover:underline">
                           {formatMoney(row.planned.reduce((s, v) => s + v, 0))}
                         </button>
                       ) : <span className="font-semibold text-on-surface">{formatMoney(row.planned.reduce((s, v) => s + v, 0))}</span>}
                     </td>
-                    <td className="num t-body-sm px-2 py-1 text-right align-top text-on-surface-muted">{formatMoney(Math.round(row.planned.reduce((s, v) => s + v, 0) / 12))}</td>
-                    <td className="num t-body-sm px-2 py-1 text-right align-top text-on-surface-muted">{yearPct(row.planned.reduce((s, v) => s + v, 0))}</td>
+                    <td className="num t-body-sm px-2 py-1 text-right align-middle text-on-surface-muted">{formatMoney(Math.round(row.planned.reduce((s, v) => s + v, 0) / 12))}</td>
+                    <td className="num t-body-sm px-2 py-1 text-right align-middle text-on-surface-muted">{yearPct(row.planned.reduce((s, v) => s + v, 0))}</td>
                   </tr>
                 );
               })}
