@@ -1136,6 +1136,11 @@ function PlannerIncome({ year, today }: { year: number; today: string }) {
     }, 0);
     mk("total", "Total income", (i) => monthIncome(sources, monthOf(year, i)).budgetCents + Object.entries(other.values).filter(([k]) => k.endsWith(`|${i}`)).reduce((s, [, v]) => s + v, 0));
     mk("takehome", "Take-home", (i) => monthIncome(sources, monthOf(year, i)).takeHomeCents);
+    // The lines below follow the real paydays, so they rise in a month with an
+    // extra paycheck while Total income doesn't. This row says why.
+    const extra = (i: number): number => sources.filter((s) => !isEvenedOut(s)).reduce((sum, s) =>
+      sum + (monthIncome([s], monthOf(year, i)).perSource[0]?.paydays ?? []).filter((p) => p.isExtra).reduce((a, p) => a + p.takeHomeCents, 0), 0);
+    if (Array.from({ length: 12 }, (_, i) => extra(i)).some((v) => v !== 0)) mk("extra", "Extra paycheck, not in total", extra);
     mk("hsa", "HSA", lineSum((l) => /hsa/i.test(l.name) && l.counts === "saving"));
     mk("401k", "401(k)", lineSum((l) => /401/i.test(l.name)));
     mk("roth", "Roth", lineSum((l) => /roth/i.test(l.name)));

@@ -6,7 +6,7 @@ Three of us: the owner, Claude and Muse. The aim is few round trips.
 | --- | --- |
 | Owner | Ideas and decisions. The only one who allows a change to the live app or live sheet |
 | Claude | Writes most of the code and the tests, in pull requests |
-| Muse | Reviews, merges, builds and deploys. Reports what only the platform can show |
+| Muse | Checks each batch, builds and deploys. Reports what only the platform can show |
 
 Product decisions are kept in the shared Google Doc. Code, reviews and faults are
 kept here.
@@ -17,13 +17,15 @@ kept here.
 2. Run `tools/local/run.sh all`, the saving tests and `python3 tools/check_private.py`.
 3. Open a pull request: what changed, why, the test numbers, and what was not
    checked. A change to a total says the old and the new one and why.
-4. The other one reviews. Small and tested may be merged at once.
+4. Nothing is pushed or merged straight to `main`, by either of us. Every change is a
+   pull request. Claude reviews Muse's pull requests.
 
 Work does not need to be perfect in every step, but `main` always passes its tests.
 
 ## Deploying: rarely
 
-A build in Muse costs a lot. Changes are collected, and Muse builds only after a
+A build in Muse costs a lot. All work happens on GitHub first: code is pushed before
+any space is built, and a space is never rebuilt to try something. Changes are collected, and Muse builds only after a
 note **BATCH READY** with a commit. Then:
 
 1. Take exactly that commit. Run the database steps, type checks and tests.
