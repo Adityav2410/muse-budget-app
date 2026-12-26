@@ -2,7 +2,7 @@
 """Stops a change that would put private details in the repository.
 
 Looks for spreadsheet ids, keys, tokens, e-mail addresses and long account
-numbers in every tracked file. It prints the file and line, never the text.
+numbers in every file that is or could be committed. It prints the file and line, never the text.
 """
 import re
 import subprocess
@@ -21,7 +21,7 @@ SKIP = re.compile(r"(_journal\.json|bun\.lockb?|package-lock\.json|\.png|\.woff2
 
 
 def main() -> int:
-    files = subprocess.run(["git", "ls-files", "-z"], capture_output=True, text=True, check=True).stdout.split("\0")
+    files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True, check=True).stdout.split("\0")
     found = 0
     for name in filter(None, files):
         if SKIP.search(name):
