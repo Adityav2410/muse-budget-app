@@ -37,6 +37,11 @@ describe("a new household", () => {
     expect(sum(d.planLines)).toBe(0);
     expect(d.transactions.length).toBe(0);
   });
+  test("setup stays short: few Google calls, so it fits in one chat call", async () => {
+    const x = await makeHarness(appDir);
+    await x.run("createWorkbook", { name: "Another made-up budget" });
+    expect(x.sheets.log.length).toBeLessThan(12);
+  });
   test("a stranger cannot read or change anything", async () => {
     await expect(h.run("getData", {}, null)).rejects.toThrow(/private/i);
     const readOnly = { source: "peer", role: "view", name: "Guest" };
@@ -233,5 +238,28 @@ describe("statements", () => {
     const accountId = (await h.run("getData")).accounts.find((a: { name: string }) => a.name === "Statement account").accountId;
     const look = await h.run("previewImport", { accountId, fileName: "photo.jpg", rows: [{ date: "2026-12-10", description: "Florist", amountCents: 1_000 }], openingBalanceCents: 95_500, closingBalanceCents: 94_000 });
     expect([look.balanceCheck, look.offByCents]).toEqual(["off", -500]);
+  });
+});
+
+describe("changes made outside this screen", () => {
+  const partner = { source: "peer", role: "edit", name: "Sam" };
+  test("are seen at once by the open app and saved to the sheet like a tap", async () => {
+    const accountId = (await h.run("getData")).accounts.find((a: { name: string }) => a.name === "Everyday card").accountId;
+    const before = (await h.run("getData")).sync.mark;
+    expect((await h.run("changeMark")).mark).toBe(before);
+    const calls = h.sheets.log.length;
+    await h.run("addTransaction", { date: "2026-12-12", merchant: "Second Bakery", amountCents: 700, direction: "spent", accountId, categoryId: "" }, partner);
+    expect((await h.run("changeMark")).mark).not.toBe(before);
+    expect((await h.run("getData")).transactions.some((t: { merchant: string }) => t.merchant === "Second Bakery")).toBe(true);
+    expect(h.sheets.log.length).toBe(calls);
+    expect((await drain(h)).failed).toBe(0);
+    expect(find(h, "Transactions", "Second Bakery").length).toBe(1);
+  });
+  // The Muse chat calls without an identity today. Until the platform vouches
+  // for who is asking, it can neither read nor change a real budget.
+  test("a call that nobody vouches for is refused", async () => {
+    const accountId = (await h.run("getData")).accounts[0].accountId;
+    await expect(h.run("addTransaction", { date: "2026-12-12", merchant: "Nobody", amountCents: 700, direction: "spent", accountId, categoryId: "" }, null)).rejects.toThrow(/private/i);
+    await expect(h.run("previewImport", { accountId, fileName: "a.csv", text: "x" }, null)).rejects.toThrow(/private/i);
   });
 });

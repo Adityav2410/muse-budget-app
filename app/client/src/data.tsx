@@ -130,6 +130,42 @@ export function DataProvider({ children }: { children: ReactNode }) {
     };
   }, [qc]);
 
+  // A change made elsewhere through this same app (the Muse chat, a partner on
+  // another phone) shows within two seconds. Only a short mark is asked for;
+  // the data is read again when it moved. Slower after two quiet minutes,
+  // and never while the app is hidden.
+  const markRef = useRef("");
+  markRef.current = data?.sync.mark ?? "";
+  useEffect(() => {
+    if (isDemo) return;
+    let lastTouch = Date.now();
+    let lastAsk = 0;
+    let asking = false;
+    const touched = (): void => { lastTouch = Date.now(); };
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (asking || markRef.current === "" || document.visibilityState !== "visible") return;
+      if (now - lastAsk < (now - lastTouch < 120_000 ? 1_900 : 14_000)) return;
+      if (qc.isFetching({ queryKey: ["data"] }) > 0) return;
+      asking = true;
+      lastAsk = now;
+      const seen = markRef.current;
+      void api.changeMark({})
+        .then((r) => { if (r.mark !== seen && markRef.current === seen) void qc.invalidateQueries({ queryKey: ["data"] }); })
+        .catch(() => undefined)
+        .finally(() => { asking = false; });
+    }, 1_000);
+    window.addEventListener("pointerdown", touched);
+    window.addEventListener("keydown", touched);
+    document.addEventListener("visibilitychange", touched);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("pointerdown", touched);
+      window.removeEventListener("keydown", touched);
+      document.removeEventListener("visibilitychange", touched);
+    };
+  }, [qc, isDemo]);
+
   const sync = useMemo<SyncInfo>(
     () => (data ? toSyncInfo(data.sync) : { pending: 0, failed: 0, items: [], status: "saved" }),
     [data],
