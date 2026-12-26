@@ -1,0 +1,12 @@
+{
+  "name": "@hatch/space-sdk",
+  "version": "0.0.0-local",
+  "description": "A small stand-in for the Muse space SDK, for local tests only. Never deployed.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./fields": { "macro": "./src/fields.ts", "default": "./src/fields.ts" },
+    "./icons": "./src/icons.tsx"
+  }
+}

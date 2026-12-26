@@ -4,3 +4,5 @@ dist/
 node_modules/
 *.woff2
 *.muse-github-snapshot-sync.json
+.local/
+__pycache__/

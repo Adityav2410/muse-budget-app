@@ -1,1 +1,5 @@
-INSERT OR REPLACE INTO deployment_config (id, ledger_id, plan_id) VALUES (1, '1CvvdVUWcoX7yjghcWpMsZ4a_jckHagnLTKD370PpzQ0', '1CvvdVUWcoX7yjghcWpMsZ4a_jckHagnLTKD370PpzQ0');
+-- This step once pointed one test copy at its own workbook. A copy's workbook
+-- belongs to that copy alone and is saved by Setup, never by a migration, so
+-- the step now does nothing. It stays in the list because copies that already
+-- ran it have it in their journal.
+SELECT 1;
