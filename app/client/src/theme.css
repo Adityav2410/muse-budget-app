@@ -1,0 +1,343 @@
+/* Bundled fonts — no external requests at runtime.
+   Albert Sans (variable, 400–700) for display/headline/title text,
+   Lato for body and labels, Source Code Pro for mono. Files live in
+   ./assets/fonts/ (downloaded from Google Fonts at build time, OFL). */
+@font-face {
+  font-family: "Albert Sans";
+  src: url("./assets/fonts/albert-sans-latin-wght.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Albert Sans";
+  src: url("./assets/fonts/albert-sans-latin-ext-wght.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("./assets/fonts/lato-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("./assets/fonts/lato-latin-ext-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("./assets/fonts/lato-latin-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("./assets/fonts/lato-latin-ext-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("./assets/fonts/lato-latin-900.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("./assets/fonts/lato-latin-ext-900.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Code Pro";
+  src: url("./assets/fonts/source-code-pro-latin-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Code Pro";
+  src: url("./assets/fonts/source-code-pro-latin-ext-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+
+  /* The new design's palette, as Tailwind colors. */
+  --color-primary: #0f6b4f;
+  --color-primary-hover: #0b543e;
+  --color-primary-container: #e6f2ed;
+  --color-on-primary-container: #0f6b4f;
+  --color-background: #f5f5f3;
+  --color-surface: #ffffff;
+  --color-on-surface: #181817;
+  --color-surface-subtle: #f9f9f7;
+  --color-surface-muted: #ecece8;
+  --color-on-surface-muted: #64645f;
+  --color-on-surface-subtle: #73736e;
+  --color-outline: #d6d6d0;
+  --color-outline-variant: #e6e6e2;
+  --color-warning: #b45309;
+  --color-warning-container: #fef3c7;
+  --color-on-warning-container: #92400e;
+  --color-error: #c53030;
+  --color-error-container: #fee2e2;
+  --color-on-error-container: #991b1b;
+  --color-cat-groceries-bg: #e8f3ec;
+  --color-cat-groceries-fg: #1d6a46;
+  --color-cat-dining-bg: #fdece8;
+  --color-cat-dining-fg: #b8432a;
+  --color-cat-kids-bg: #ebf1fa;
+  --color-cat-kids-fg: #2d5ba9;
+  --color-cat-household-bg: #f4efe6;
+  --color-cat-household-fg: #8a6220;
+  --color-cat-bills-bg: #eeeef6;
+  --color-cat-bills-fg: #4d4b8c;
+  --color-cat-travel-bg: #e7f4f6;
+  --color-cat-travel-fg: #1b6e7d;
+  --color-cat-saving-bg: #e6f2ed;
+  --color-cat-saving-fg: #0f6b4f;
+  --color-cat-rent-bg: #f9e4ec;
+  --color-cat-rent-fg: #9c2b5e;
+  --color-cat-subs-bg: #e9e4f8;
+  --color-cat-subs-fg: #5b3e99;
+  --color-cat-insurance-bg: #e2eaf0;
+  --color-cat-insurance-fg: #33566e;
+  --color-cat-internet-bg: #eff5dc;
+  --color-cat-internet-fg: #4d7c0f;
+  --color-shop-amber-bg: #f6e7d2;
+  --color-shop-amber-fg: #8c5212;
+  --color-shop-sage-bg: #e2efe7;
+  --color-shop-sage-fg: #1d5e3f;
+  --color-shop-slate-bg: #e6eaf2;
+  --color-shop-slate-fg: #33476b;
+  --color-shop-plum-bg: #f2e6f0;
+  --color-shop-plum-fg: #6e3562;
+  --color-shop-clay-bg: #f5e5e1;
+  --color-shop-clay-fg: #8f3926;
+
+  --font-display: "Albert Sans", system-ui, sans-serif;
+  --font-headline: "Albert Sans", system-ui, sans-serif;
+  --font-title: "Albert Sans", system-ui, sans-serif;
+  --font-body: "Lato", system-ui, sans-serif;
+  --font-label: "Lato", system-ui, sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+}
+
+/* The design system (new-design.html): page #F5F5F3, white cards,
+   evergreen #0F6B4F primary; amber and red only for warnings. The old
+   per-person looks are gone — one look, the design's. */
+:root {
+  color-scheme: light;
+  --primary: #0f6b4f;
+  --primary-hover: #0b543e;
+  --primary-container: #e6f2ed;
+  --on-primary-container: #0f6b4f;
+  --bg: #f5f5f3;
+  --surface-card: #ffffff;
+  --on-surface: #181817;
+  --surface-subtle: #f9f9f7;
+  --surface-muted: #ecece8;
+  --on-surface-muted: #64645f;
+  --on-surface-subtle: #73736e;
+  --outline: #d6d6d0;
+  --outline-variant: #e6e6e2;
+  --warning: #b45309;
+  --warning-container: #fef3c7;
+  --on-warning-container: #92400e;
+  --error: #c53030;
+  --error-container: #fee2e2;
+  --on-error-container: #991b1b;
+
+  /* The names the older screens were built with, mapped onto the design. */
+  --page: var(--bg);
+  --top: var(--bg);
+  --cd: var(--surface-card);
+  --ink: var(--on-surface);
+  --K: var(--on-surface);
+  --ink-2: var(--on-surface-muted);
+  --g: var(--on-surface-muted);
+  --g2: #43433f;
+  --wash: var(--surface-subtle);
+  --st: var(--surface-subtle);
+  --rule: var(--outline-variant);
+  --ln: var(--outline-variant);
+  --mark: var(--primary-container);
+  --r4: var(--primary-container);
+  --acc: var(--primary);
+  --tr: var(--surface-muted);
+  --bar: var(--primary);
+  --good: var(--primary);
+  --bad: var(--error);
+  --over: var(--error);
+  --soon: var(--warning);
+  /* Aliases the SDK components expect */
+  --surface: var(--surface-card);
+  --text: var(--on-surface);
+  --dim: var(--on-surface-muted);
+  --border: var(--outline-variant);
+  --accent: var(--primary);
+  --on-accent: #ffffff;
+  --radius: 12px;
+  --space-surface: var(--surface-card);
+  --space-surface-alt: var(--surface-subtle);
+  --space-muted: var(--on-surface-muted);
+  --space-border: var(--outline-variant);
+  --space-accent: var(--primary);
+}
+
+html { background: var(--bg); }
+
+/* Dark look (Settings → How it looks): the same design, restated in
+   dark values. The Tailwind utilities read these --color-* variables,
+   so overriding them here restyles every screen at once; the semantic
+   aliases below follow. Category/shop chips keep their pastel tints —
+   they read as chips on the dark cards. */
+:root[data-look="dark"] {
+  color-scheme: dark;
+  --color-primary: #35a87c;
+  --color-primary-hover: #2c8f68;
+  --color-primary-container: #14382a;
+  --color-on-primary-container: #7bd3ac;
+  --color-background: #141513;
+  --color-surface: #1f211f;
+  --color-on-surface: #f2f2ef;
+  --color-surface-subtle: #262824;
+  --color-surface-muted: #33352f;
+  --color-on-surface-muted: #b9bab2;
+  --color-on-surface-subtle: #9c9d94;
+  --color-outline: #4a4c44;
+  --color-outline-variant: #33352f;
+  --color-warning: #e8a33d;
+  --color-warning-container: #3d2e12;
+  --color-on-warning-container: #f5c56b;
+  --color-error: #f0837e;
+  --color-error-container: #3e1d1b;
+  --color-on-error-container: #f5a19c;
+
+  --primary: #35a87c;
+  --primary-hover: #2c8f68;
+  --primary-container: #14382a;
+  --on-primary-container: #7bd3ac;
+  --bg: #141513;
+  --surface-card: #1f211f;
+  --on-surface: #f2f2ef;
+  --surface-subtle: #262824;
+  --surface-muted: #33352f;
+  --on-surface-muted: #b9bab2;
+  --on-surface-subtle: #9c9d94;
+  --outline: #4a4c44;
+  --outline-variant: #33352f;
+  --warning: #e8a33d;
+  --warning-container: #3d2e12;
+  --on-warning-container: #f5c56b;
+  --error: #f0837e;
+  --error-container: #3e1d1b;
+  --on-error-container: #f5a19c;
+  --g2: #d8d9d2;
+  --on-accent: #ffffff;
+}
+body {
+  background: var(--bg);
+  color: var(--on-surface);
+  font: 400 16px/24px "Lato", system-ui, sans-serif;
+}
+/* Checkboxes and round choices take the app's green, never the
+   browser's blue (C124). */
+input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
+/* An input whose wrapper carries the focus outline (the Budget amount
+   editor's box, C49): the wrapper's border is the one outline, so the
+   input itself draws none — one focus outline, never two. The SDK's
+   base layer also paints a soft box-shadow ring on :focus-visible and
+   an outline on a label wrapping a focused input; both are suppressed
+   here so the editor shows exactly one ring: its border. */
+input.no-ring:focus-visible { outline: none; box-shadow: none; }
+label.no-ring:has(> input:focus-visible) { outline: none; }
+dialog::backdrop { background: rgb(24 24 23 / 0.45); }
+
+/* The design's text styles. */
+.t-display { font: 600 32px/38px "Albert Sans", system-ui, sans-serif; letter-spacing: -0.5px; }
+.t-headline-lg { font: 600 24px/30px "Albert Sans", system-ui, sans-serif; letter-spacing: -0.3px; }
+.t-headline-md { font: 600 20px/26px "Albert Sans", system-ui, sans-serif; letter-spacing: -0.2px; }
+.t-title { font: 600 16px/22px "Albert Sans", system-ui, sans-serif; letter-spacing: -0.1px; }
+.t-body { font: 400 14px/20px "Lato", system-ui, sans-serif; }
+.t-body-strong { font: 700 14px/20px "Lato", system-ui, sans-serif; }
+.t-body-sm { font: 400 13px/18px "Lato", system-ui, sans-serif; }
+.t-label { font: 700 13px/18px "Lato", system-ui, sans-serif; }
+.t-label-sm { font: 500 12px/16px "Lato", system-ui, sans-serif; }
+
+/* The design's card: white, 1px outline-variant border, 12px radius,
+   a whisper of shadow. */
+.card {
+  background: var(--surface-card);
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(24 24 23 / 0.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Phone tap targets: at least 32px tall (app controls use 44px). */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+}
+
+/* The widget sits on the host's surface, which is dark when the host is
+   dark. Give the widget light text on a dark host so it stays readable. */
+html[data-hatch-view="widget"][data-hatch-color-scheme="dark"] {
+  --text: #eef1f8;
+  --space-muted: rgb(255 255 255 / 0.78);
+  --space-border: rgb(255 255 255 / 0.2);
+  --space-accent: #8aa0d0;
+}

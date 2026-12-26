@@ -1,0 +1,13 @@
+{
+  "description": "A household budget app rebuilt to its final design: three tabs (Budget, Home, Transactions), sentence-first screens, goals, bills and a checking forecast, backed by a single Google Sheet.",
+  "entry": "client/dist/index.html",
+  "name": "Budget — Final Design Test",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "budget-final-design-test",
+  "targets": [
+    "mobile",
+    "desktop",
+    "widget"
+  ]
+}

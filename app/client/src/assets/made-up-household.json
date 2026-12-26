@@ -1,0 +1,1231 @@
+{
+ "about": "Made up. For tests only. Whole dollars. Money out is positive.",
+ "today": "2026-12-23",
+ "currency": "USD",
+ "people": [
+  "Alex",
+  "Sam"
+ ],
+ "paydays": [
+  "15th",
+  "last day"
+ ],
+ "paycheck": 3000,
+ "accounts": [
+  {
+   "name": "Checking",
+   "from": "Muse",
+   "kind": "bank",
+   "currency": "USD",
+   "balance": 4260
+  },
+  {
+   "name": "Savings",
+   "from": "Muse",
+   "kind": "bank",
+   "currency": "USD",
+   "balance": 20770
+  },
+  {
+   "name": "Credit card",
+   "from": "Muse",
+   "kind": "debt",
+   "currency": "USD",
+   "balance": -640,
+   "due": "2026-12-28"
+  },
+  {
+   "name": "Car loan",
+   "from": "Muse",
+   "kind": "debt",
+   "currency": "USD",
+   "balance": -9800
+  },
+  {
+   "name": "US index fund",
+   "from": "by hand",
+   "kind": "investment",
+   "currency": "USD",
+   "balance": 38400
+  },
+  {
+   "name": "India mutual funds",
+   "from": "by hand",
+   "kind": "investment",
+   "currency": "INR",
+   "balance": 376000
+  }
+ ],
+ "rupees_to_1_dollar": 94,
+ "bills": [
+  {
+   "name": "Rent",
+   "amount": 2400,
+   "due_day": 1,
+   "paid": true
+  },
+  {
+   "name": "Internet",
+   "amount": 56,
+   "due_day": 12,
+   "paid": true
+  },
+  {
+   "name": "Phone",
+   "amount": 90,
+   "due_day": 26,
+   "paid": false
+  },
+  {
+   "name": "Gym",
+   "amount": 45,
+   "due_day": 28,
+   "paid": false
+  }
+ ],
+ "goals": [
+  {
+   "name": "The house",
+   "target": 60000,
+   "by": "2030-06",
+   "saved": 18000,
+   "monthly": 1000,
+   "set_aside_in_december": 1000,
+   "kept_in": "Savings"
+  },
+  {
+   "name": "Family trip",
+   "target": 3000,
+   "by": "2027-06",
+   "saved": 1200,
+   "monthly": 150,
+   "set_aside_in_december": 0,
+   "kept_in": "Savings"
+  }
+ ],
+ "non_monthly_put_by": {
+  "total": 1570,
+  "kept_in": "Savings"
+ },
+ "owed_to_you": [
+  {
+   "name": "Riley",
+   "kind": "person",
+   "for": "Concert tickets",
+   "amount": 64,
+   "due": "2026-12-28"
+  },
+  {
+   "name": "Toy Shop",
+   "kind": "refund",
+   "for": "Returned a puzzle",
+   "amount": 28,
+   "due": "2026-12-14"
+  }
+ ],
+ "plan_2026": [
+  {
+   "line": "Left to assign",
+   "months": [
+    775,
+    775,
+    775,
+    625,
+    625,
+    225,
+    575,
+    425,
+    325,
+    325,
+    325,
+    319
+   ],
+   "year": 6094
+  },
+  {
+   "line": "Money in",
+   "months": [
+    6000,
+    6000,
+    6000,
+    6000,
+    6000,
+    6000,
+    6000,
+    6000,
+    6000,
+    6000,
+    6000,
+    6000
+   ],
+   "year": 72000
+  },
+  {
+   "line": "Alex",
+   "months": [
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600
+   ],
+   "year": 43200
+  },
+  {
+   "line": "Sam",
+   "months": [
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400
+   ],
+   "year": 28800
+  },
+  {
+   "line": "Stock sold",
+   "months": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "year": 0
+  },
+  {
+   "line": "Card points",
+   "months": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "year": 0
+  },
+  {
+   "line": "Refunds",
+   "months": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "year": 0
+  },
+  {
+   "line": "Bills",
+   "months": [
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2591
+   ],
+   "year": 31026
+  },
+  {
+   "line": "Rent",
+   "months": [
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400
+   ],
+   "year": 28800
+  },
+  {
+   "line": "Internet",
+   "months": [
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    56
+   ],
+   "year": 606
+  },
+  {
+   "line": "Phone",
+   "months": [
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90
+   ],
+   "year": 1080
+  },
+  {
+   "line": "Gym",
+   "months": [
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45
+   ],
+   "year": 540
+  },
+  {
+   "line": "Everyday spending",
+   "months": [
+    1430,
+    1430,
+    1430,
+    1480,
+    1480,
+    1530,
+    1530,
+    1680,
+    1630,
+    1630,
+    1630,
+    1630
+   ],
+   "year": 18510
+  },
+  {
+   "line": "Groceries",
+   "months": [
+    750,
+    750,
+    750,
+    750,
+    750,
+    800,
+    800,
+    800,
+    800,
+    800,
+    800,
+    800
+   ],
+   "year": 9350
+  },
+  {
+   "line": "Dining out",
+   "months": [
+    300,
+    300,
+    300,
+    350,
+    350,
+    350,
+    350,
+    350,
+    350,
+    350,
+    350,
+    350
+   ],
+   "year": 4050
+  },
+  {
+   "line": "Kids",
+   "months": [
+    300,
+    300,
+    300,
+    300,
+    300,
+    300,
+    300,
+    450,
+    400,
+    400,
+    400,
+    400
+   ],
+   "year": 4150
+  },
+  {
+   "line": "Household",
+   "months": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "year": 960
+  },
+  {
+   "line": "Non‑monthly",
+   "months": [
+    210,
+    210,
+    210,
+    310,
+    310,
+    660,
+    310,
+    310,
+    310,
+    310,
+    310,
+    310
+   ],
+   "year": 3770
+  },
+  {
+   "line": "Travel",
+   "months": [
+    100,
+    100,
+    100,
+    200,
+    200,
+    550,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200
+   ],
+   "year": 2450
+  },
+  {
+   "line": "Clothes",
+   "months": [
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50
+   ],
+   "year": 600
+  },
+  {
+   "line": "Car repairs",
+   "months": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ],
+   "year": 720
+  },
+  {
+   "line": "Saving",
+   "months": [
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1150,
+    1150,
+    1150,
+    1150
+   ],
+   "year": 12600
+  },
+  {
+   "line": "The house",
+   "months": [
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000
+   ],
+   "year": 12000
+  },
+  {
+   "line": "Family trip",
+   "months": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    150,
+    150,
+    150,
+    150
+   ],
+   "year": 600
+  }
+ ],
+ "actual_2026": [
+  {
+   "line": "Left over",
+   "months": [
+    960,
+    910,
+    490,
+    815,
+    725,
+    550,
+    820,
+    580,
+    500,
+    610,
+    610,
+    1299
+   ],
+   "year": 8869
+  },
+  {
+   "line": "Money in",
+   "months": [
+    6000,
+    6000,
+    5800,
+    6000,
+    6000,
+    6250,
+    6000,
+    6000,
+    6000,
+    6300,
+    6000,
+    6000
+   ],
+   "year": 72350
+  },
+  {
+   "line": "Alex",
+   "months": [
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600,
+    3600
+   ],
+   "year": 43200
+  },
+  {
+   "line": "Sam",
+   "months": [
+    2400,
+    2400,
+    2200,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400
+   ],
+   "year": 28600
+  },
+  {
+   "line": "Stock sold",
+   "months": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "year": 0
+  },
+  {
+   "line": "Card points",
+   "months": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    300,
+    0,
+    0
+   ],
+   "year": 300
+  },
+  {
+   "line": "Refunds",
+   "months": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    250,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "year": 250
+  },
+  {
+   "line": "Bills",
+   "months": [
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2585,
+    2456
+   ],
+   "year": 30891
+  },
+  {
+   "line": "Rent",
+   "months": [
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400,
+    2400
+   ],
+   "year": 28800
+  },
+  {
+   "line": "Internet",
+   "months": [
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    56
+   ],
+   "year": 606
+  },
+  {
+   "line": "Phone",
+   "months": [
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    90,
+    0
+   ],
+   "year": 990
+  },
+  {
+   "line": "Gym",
+   "months": [
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    45,
+    0
+   ],
+   "year": 495
+  },
+  {
+   "line": "Everyday spending",
+   "months": [
+    1375,
+    1365,
+    1515,
+    1540,
+    1510,
+    1495,
+    1500,
+    1510,
+    1630,
+    1715,
+    1602,
+    1245
+   ],
+   "year": 18002
+  },
+  {
+   "line": "Groceries",
+   "months": [
+    760,
+    745,
+    790,
+    780,
+    800,
+    770,
+    790,
+    810,
+    760,
+    845,
+    805,
+    512
+   ],
+   "year": 9167
+  },
+  {
+   "line": "Dining out",
+   "months": [
+    290,
+    310,
+    350,
+    330,
+    380,
+    345,
+    320,
+    365,
+    340,
+    410,
+    372,
+    391
+   ],
+   "year": 4203
+  },
+  {
+   "line": "Kids",
+   "months": [
+    240,
+    250,
+    280,
+    310,
+    260,
+    290,
+    300,
+    260,
+    420,
+    380,
+    330,
+    220
+   ],
+   "year": 3540
+  },
+  {
+   "line": "Household",
+   "months": [
+    85,
+    60,
+    95,
+    120,
+    70,
+    90,
+    90,
+    75,
+    110,
+    80,
+    95,
+    70
+   ],
+   "year": 1040
+  },
+  {
+   "line": "Not sorted yet",
+   "months": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    52
+   ],
+   "year": 52
+  },
+  {
+   "line": "Non‑monthly",
+   "months": [
+    80,
+    140,
+    210,
+    60,
+    180,
+    620,
+    95,
+    325,
+    135,
+    490,
+    103,
+    0
+   ],
+   "year": 2438
+  },
+  {
+   "line": "Travel",
+   "months": [
+    0,
+    80,
+    30,
+    60,
+    0,
+    560,
+    95,
+    0,
+    135,
+    50,
+    103,
+    0
+   ],
+   "year": 1113
+  },
+  {
+   "line": "Clothes",
+   "months": [
+    0,
+    0,
+    120,
+    0,
+    0,
+    0,
+    0,
+    280,
+    0,
+    100,
+    0,
+    0
+   ],
+   "year": 500
+  },
+  {
+   "line": "Car repairs",
+   "months": [
+    80,
+    60,
+    60,
+    0,
+    180,
+    60,
+    0,
+    45,
+    0,
+    340,
+    0,
+    0
+   ],
+   "year": 825
+  },
+  {
+   "line": "Saving",
+   "months": [
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1150,
+    900,
+    1100,
+    1000
+   ],
+   "year": 12150
+  },
+  {
+   "line": "The house",
+   "months": [
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    1000,
+    900,
+    1000,
+    1000
+   ],
+   "year": 11900
+  },
+  {
+   "line": "Family trip",
+   "months": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    150,
+    0,
+    100,
+    0
+   ],
+   "year": 250
+  }
+ ],
+ "december_transactions": [
+  {
+   "date": "2026-12-22",
+   "shop": "Cedar Lane",
+   "amount": 52,
+   "category": null,
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-22",
+   "shop": "Corner Coffee",
+   "amount": 12,
+   "category": "Dining out",
+   "account": "Credit card",
+   "transfer": false,
+   "pending": true
+  },
+  {
+   "date": "2026-12-21",
+   "shop": "Transfer to savings",
+   "amount": 1000,
+   "category": "Goal: The house",
+   "account": "Checking",
+   "transfer": true
+  },
+  {
+   "date": "2026-12-21",
+   "shop": "Harbor Kitchen",
+   "amount": 38,
+   "category": "Dining out",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-21",
+   "shop": "Fresh Fields Market",
+   "amount": 24,
+   "category": "Groceries",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-20",
+   "shop": "Toy Shop",
+   "amount": 37,
+   "category": "Kids",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-19",
+   "shop": "Fresh Fields Market",
+   "amount": 90,
+   "category": "Groceries",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-19",
+   "shop": "Maple Hardware",
+   "amount": 29,
+   "category": "Household",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-18",
+   "shop": "Harbor Kitchen",
+   "amount": 96,
+   "category": "Dining out",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-18",
+   "shop": "Toy Shop",
+   "amount": 68,
+   "category": "Kids",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-17",
+   "shop": "Paper and Pencil",
+   "amount": 37,
+   "category": "Kids",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-17",
+   "shop": "Fresh Fields Market",
+   "amount": 15,
+   "category": "Groceries",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-15",
+   "shop": "Pizza Corner",
+   "amount": 46,
+   "category": "Dining out",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-14",
+   "shop": "Fresh Fields Market",
+   "amount": 29,
+   "category": "Groceries",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-14",
+   "shop": "Corner Coffee",
+   "amount": 2,
+   "category": "Dining out",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-12",
+   "shop": "Fresh Fields Market",
+   "amount": 56,
+   "category": "Groceries",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-12",
+   "shop": "Main St Pharmacy",
+   "amount": 19,
+   "category": "Household",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-11",
+   "shop": "Toy Shop",
+   "amount": 78,
+   "category": "Kids",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-11",
+   "shop": "Harbor Kitchen",
+   "amount": 56,
+   "category": "Dining out",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-10",
+   "shop": "Harbor Kitchen",
+   "amount": 41,
+   "category": "Dining out",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-09",
+   "shop": "Fresh Fields Market",
+   "amount": 88,
+   "category": "Groceries",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-07",
+   "shop": "Main St Pharmacy",
+   "amount": 22,
+   "category": "Household",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-05",
+   "shop": "Fresh Fields Market",
+   "amount": 96,
+   "category": "Groceries",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-04",
+   "shop": "Harbor Kitchen",
+   "amount": 62,
+   "category": "Dining out",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-04",
+   "shop": "Fresh Fields Market",
+   "amount": 50,
+   "category": "Groceries",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-03",
+   "shop": "Harbor Kitchen",
+   "amount": 38,
+   "category": "Dining out",
+   "account": "Credit card",
+   "transfer": false
+  },
+  {
+   "date": "2026-12-02",
+   "shop": "Fresh Fields Market",
+   "amount": 64,
+   "category": "Groceries",
+   "account": "Credit card",
+   "transfer": false
+  }
+ ]
+}
